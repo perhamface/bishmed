@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>bishMED</title>
+<meta name="claude:search" content="bishMED is a medication tracker app: log each dose as taken, see what is due next and when you can eat, and get reminders. It shows a day ribbon of no-food windows, a 7-day plan, a monthly history calendar and a medicines editor. Bold multicolour design with split colour blocks. Also called a pill reminder, medicine log or dose tracker.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..900&display=swap">
+<style>
+/* Bishmas palette, light by day and dark at night (the phone decides, or Settings). */
+:root { --teal:#1FB5AB; --green:#95C83D; --purple:#8559A5; --yellow:#F2D012; --pink:#DE4D86; --orange:#F29A21;
+  --bg:#ffffff; --ink:#1a1520; --soft:#6b6475; --card:#f4f2f6; --card2:#e7e3ec; --line:rgba(26,21,32,.14); --dock:rgba(255,255,255,.84);
+  --pinkt:#c2336d; --tealt:#0b7f77; --shadow:0 10px 30px rgba(26,21,32,.12); color-scheme:light; }
+:root.dark, :root[data-theme=dark] { --bg:#0e0c12; --ink:#f6f3f8; --soft:#a69eb0; --card:#1b1721; --card2:#28222f; --line:rgba(255,255,255,.14); --dock:rgba(22,19,27,.86); --pinkt:#f283b0; --tealt:#4fd8cd; --shadow:0 10px 30px rgba(0,0,0,.45); color-scheme:dark; }
+@media (prefers-color-scheme: dark) { :root:not(.light):not([data-theme=light]) { --bg:#0e0c12; --ink:#f6f3f8; --soft:#a69eb0; --card:#1b1721; --card2:#28222f; --line:rgba(255,255,255,.14); --dock:rgba(22,19,27,.86); --pinkt:#f283b0; --tealt:#4fd8cd; --shadow:0 10px 30px rgba(0,0,0,.45); color-scheme:dark; } }
+:root.light { color-scheme:light; }
+* { box-sizing:border-box; min-width:0; }
+html, body { margin:0; background:var(--bg); color:var(--ink); }
+body { font:400 16px/1.45 "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x:clip; -webkit-tap-highlight-color:transparent; padding-bottom:calc(110px + env(safe-area-inset-bottom)); }
+button, input, select, textarea { font:inherit; color:inherit; }
+button { cursor:pointer; }
+:focus-visible { outline:3px solid var(--pink); outline-offset:2px; }
+.ic { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.wrap { max-width:600px; margin:0 auto; padding:0 max(18px, env(safe-area-inset-left)) 0 max(18px, env(safe-area-inset-right)); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+/* the six colour pairs: main colour, a cut-in wedge, a sliver, and the ink that reads on them */
+.c-teal { --a:var(--teal); --b:var(--orange); --c:var(--yellow); --on:#141018; }
+.c-green { --a:var(--green); --b:var(--teal); --c:var(--purple); --on:#141018; }
+.c-purple { --a:var(--purple); --b:var(--green); --c:var(--pink); --on:#ffffff; }
+.c-yellow { --a:var(--yellow); --b:var(--pink); --c:var(--orange); --on:#141018; }
+.c-pink { --a:var(--pink); --b:var(--yellow); --c:var(--orange); --on:#141018; }
+.c-orange { --a:var(--orange); --b:var(--pink); --c:var(--yellow); --on:#141018; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-pill" viewBox="0 0 24 24"><path d="M4.9 13.4l8.5-8.5a4.6 4.6 0 0 1 6.5 6.5l-8.5 8.5a4.6 4.6 0 0 1-6.5-6.5zM9.2 9.1l6.4 6.4"/></symbol>
+  <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v2.2M12 19v2.2M2.8 12h2.2M19 12h2.2M5.5 5.5l1.5 1.5M17 17l1.5 1.5M5.5 18.5L7 17M17 7l1.5-1.5"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8.5 3v4.5M15.5 3v4.5"/></symbol>
+  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4.5v3.8h3.8M12 8v4.5l3 2"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 21V3c-2.4 1.4-3.5 4.3-3.5 9H17"/></symbol>
+  <symbol id="i-nofood" viewBox="0 0 24 24"><path d="M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 21V3c-2.4 1.4-3.5 4.3-3.5 9H17M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21.5h4"/></symbol>
+</svg>
+
+<style>
+.top { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:calc(14px + env(safe-area-inset-top)); padding-bottom:16px; }
+.wm { font-weight:850; font-size:34px; line-height:1; letter-spacing:-.035em; display:flex; }
+.wm b { font-weight:inherit; background:linear-gradient(118deg, var(--x) 0 58%, var(--y) 58%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+#date { display:block; color:var(--soft); font-size:15px; margin-top:4px; }
+.iconbtn { width:48px; height:48px; border-radius:50%; border:0; background:var(--card); display:grid; place-items:center; }
+h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.03em; margin:6px 0 4px; }
+.lede { color:var(--soft); margin:0 0 18px; font-size:16px; }
+.view[hidden] { display:none; }
+</style>
+<header class="wrap top">
+  <div>
+    <div class="wm" aria-label="bishMED"><b style="--x:var(--teal);--y:var(--orange)">b</b><b style="--x:var(--green);--y:var(--teal)">i</b><b style="--x:var(--green);--y:var(--purple)">s</b><b style="--x:var(--purple);--y:var(--green)">h</b><b style="--x:var(--teal);--y:var(--green)">M</b><b style="--x:var(--yellow);--y:var(--orange)">E</b><b style="--x:var(--pink);--y:var(--yellow)">D</b></div>
+    <span id="date"></span>
+  </div>
+  <button class="iconbtn" id="b-set" aria-label="Settings"><svg class="ic"><use href="#i-set"/></svg></button>
+</header>
+
+<main class="wrap">
+<style>
+.hero { position:relative; overflow:hidden; border-radius:34px; padding:22px 22px 22px; background:var(--a); color:var(--on); min-height:310px; display:flex; flex-direction:column; isolation:isolate; }
+.hero .cut { position:absolute; inset:0; z-index:-1; }
+.hero .cut.a { background:var(--b); clip-path:polygon(64% 0, 100% 0, 100% 34%); }
+.hero .cut.b { background:var(--c); clip-path:polygon(100% 74%, 100% 100%, 76% 100%); }
+.chip { display:inline-flex; align-items:center; gap:6px; align-self:flex-start; padding:6px 13px; border-radius:99px; font-size:15px; font-weight:600; background:color-mix(in srgb, var(--on) 14%, transparent); }
+.chip.hot { background:var(--on); color:var(--a); }
+.hero-time { font-size:clamp(68px, 22vw, 104px); font-weight:850; line-height:.92; letter-spacing:-.045em; margin:18px 0 8px; font-variant-numeric:tabular-nums; }
+.hero-name { font-size:30px; font-weight:750; line-height:1.05; letter-spacing:-.02em; }
+.hero-name.xl { font-size:40px; margin-top:26px; }
+.hero-sub { margin:6px 0 0; font-size:16px; opacity:.86; }
+.hero-act { margin-top:auto; padding-top:22px; display:flex; gap:10px; flex-wrap:wrap; }
+.btn { height:54px; padding:0 24px; border-radius:99px; border:0; font-weight:650; font-size:17px; display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:transform .12s; }
+.btn:active { transform:scale(.97); }
+.btn.ink { background:var(--on); color:var(--a); flex:1 1 auto; }
+.btn.ghost { background:transparent; color:var(--on); box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--on) 40%, transparent); }
+.btn.main { background:var(--ink); color:var(--bg); }
+.btn.soft { background:var(--card); color:var(--ink); }
+.btn.line { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 2px var(--line); }
+.btn.wide { width:100%; }
+.btn.danger { background:transparent; color:var(--pinkt); box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--pink) 50%, transparent); }
+</style>
+<section class="view" id="v-today">
+  <article id="hero" class="hero c-teal" aria-live="polite"></article>
+
+<style>
+.food { margin-top:14px; border-radius:30px; padding:20px; background:var(--card); --band:var(--pink); --track:var(--card2); --mkb:var(--card); }
+.food.no { background:var(--pink); color:#141018; --band:#141018; --track:rgba(255,255,255,.38); --mkb:var(--pink); }
+.fh { display:flex; gap:14px; align-items:center; }
+.fi { width:52px; height:52px; border-radius:50%; display:grid; place-items:center; flex:none; background:var(--green); color:#141018; }
+.food.no .fi { background:#141018; color:var(--pink); }
+.fh h2 { margin:0; font-size:25px; line-height:1.1; font-weight:750; letter-spacing:-.02em; }
+.fh p { margin:3px 0 0; font-size:15px; color:var(--soft); }
+.food.no .fh p { color:#141018; opacity:.8; }
+.ribbon { position:relative; height:46px; margin:20px 2px 8px; border-radius:16px; background:var(--track); }
+.band { position:absolute; top:0; bottom:0; background:var(--band); border-radius:16px; }
+.mk { position:absolute; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; background:var(--a); color:var(--on); box-shadow:0 0 0 3px var(--mkb); display:grid; place-items:center; }
+.mk .ic { width:17px; height:17px; stroke-width:2.6; }
+.nowl { position:absolute; top:-7px; bottom:-7px; width:4px; margin-left:-2px; border-radius:2px; background:var(--ink); }
+.food.no .nowl { background:#fff; }
+.ticks { display:flex; justify-content:space-between; font-size:13px; color:var(--soft); padding:0 2px; font-variant-numeric:tabular-nums; }
+.food.no .ticks { color:#141018; opacity:.75; }
+</style>
+  <article id="food" class="food"></article>
+
+<style>
+.sech { display:flex; align-items:baseline; justify-content:space-between; margin:30px 0 12px; }
+.sech h2 { margin:0; font-size:24px; font-weight:750; letter-spacing:-.02em; }
+.sech span { color:var(--soft); font-size:15px; }
+.doses { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.dose { width:100%; border:0; text-align:left; background:var(--card); border-radius:24px; padding:14px 16px; min-height:68px; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; }
+.dt { min-width:58px; font-size:21px; font-weight:750; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+.dm b { display:flex; align-items:center; gap:8px; font-size:17px; font-weight:650; }
+.dm small { display:block; color:var(--soft); font-size:14px; }
+.dot { width:12px; height:12px; border-radius:50%; flex:none; background:linear-gradient(118deg, var(--a) 0 60%, var(--b) 60%); }
+.st { display:inline-flex; align-items:center; gap:5px; padding:6px 12px; border-radius:99px; font-size:14px; font-weight:650; white-space:nowrap; }
+.st .ic { width:16px; height:16px; stroke-width:2.6; }
+.s-taken { background:var(--teal); color:#141018; }
+.s-skipped { background:var(--card2); color:var(--soft); }
+.s-due { background:var(--pink); color:#141018; }
+.s-late { background:var(--orange); color:#141018; }
+.s-upcoming { color:var(--soft); padding-inline:4px; }
+.empty { background:var(--card); border-radius:24px; padding:20px; color:var(--soft); margin:0; }
+.tiles { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; margin-top:12px; }
+.tile { border-radius:28px; padding:18px 18px 20px; min-height:150px; display:flex; flex-direction:column; position:relative; overflow:hidden; isolation:isolate; }
+.tile.y { background:var(--yellow); color:#141018; }
+.tile.p { background:var(--purple); color:#fff; }
+.tile .k { font-size:15px; font-weight:600; opacity:.85; }
+.tile .big { font-size:48px; font-weight:850; line-height:1; letter-spacing:-.04em; margin-top:auto; font-variant-numeric:tabular-nums; }
+.tile .lab { font-size:15px; margin-top:4px; opacity:.9; }
+.tile::after { content:""; position:absolute; inset:0; z-index:-1; }
+.tile.y::after { background:var(--orange); clip-path:polygon(70% 0, 100% 0, 100% 44%); }
+.tile.p::after { background:var(--pink); clip-path:polygon(0 78%, 0 100%, 30% 100%); }
+.week { display:flex; gap:5px; margin-top:12px; }
+.week i { flex:1; height:8px; border-radius:4px; background:rgba(255,255,255,.3); }
+.week i.on { background:#fff; }
+</style>
+  <div class="sech"><h2>Today</h2><span id="t-count"></span></div>
+  <ul class="doses" id="t-list"></ul>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<style>
+.pday { margin-bottom:22px; }
+.pday h3 { margin:0 0 10px; font-size:20px; font-weight:750; display:flex; gap:10px; align-items:baseline; }
+.pday h3 small { color:var(--soft); font-weight:500; font-size:15px; }
+.win { display:inline-block; margin-top:4px; padding:3px 10px; border-radius:99px; background:color-mix(in srgb, var(--pink) 16%, transparent); color:var(--pinkt); font-size:13px; font-weight:600; }
+.win.w { background:color-mix(in srgb, var(--green) 22%, transparent); color:var(--ink); }
+</style>
+<section class="view" id="v-plan" hidden>
+  <h1 class="title">Coming up</h1>
+  <p class="lede">The next 7 days, with the times to go without food.</p>
+  <div id="p-list"></div>
+</section>
+
+<style>
+.hsum { border-radius:30px; padding:20px 22px; background:var(--teal); color:#141018; display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 18px; align-items:end; position:relative; overflow:hidden; isolation:isolate; }
+.hsum::after { content:""; position:absolute; inset:0; z-index:-1; background:var(--yellow); clip-path:polygon(78% 0, 100% 0, 100% 60%); }
+.hsum .big { font-size:64px; font-weight:850; line-height:.9; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+.hsum p { margin:0; font-size:16px; }
+.mnav { display:flex; align-items:center; justify-content:space-between; margin:22px 0 10px; }
+.mnav h2 { margin:0; font-size:22px; font-weight:750; }
+.cal { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:6px; }
+.cal .wd { text-align:center; font-size:13px; color:var(--soft); padding-bottom:2px; }
+.cal button { aspect-ratio:1; border:0; border-radius:14px; background:transparent; font-weight:650; font-size:15px; font-variant-numeric:tabular-nums; display:grid; place-items:center; }
+.cal .full { background:var(--teal); color:#141018; }
+.cal .part { background:var(--yellow); color:#141018; }
+.cal .miss { box-shadow:inset 0 0 0 2.5px var(--pink); }
+.cal .future, .cal .open { background:var(--card); }
+.cal .none { color:var(--soft); }
+.cal .sel { outline:3px solid var(--ink); outline-offset:1px; }
+.legend { display:flex; flex-wrap:wrap; gap:8px 16px; margin:14px 0 4px; font-size:14px; color:var(--soft); }
+.legend i { display:inline-block; width:14px; height:14px; border-radius:5px; vertical-align:-2px; margin-right:6px; }
+</style>
+<section class="view" id="v-history" hidden>
+  <h1 class="title">History</h1>
+  <p class="lede">What you logged, day by day.</p>
+  <div class="hsum" id="h-sum"></div>
+  <div class="mnav"><button class="iconbtn" id="h-prev" aria-label="Previous month"><svg class="ic"><use href="#i-left"/></svg></button><h2 id="h-month"></h2><button class="iconbtn" id="h-next" aria-label="Next month"><svg class="ic"><use href="#i-right"/></svg></button></div>
+  <div class="cal" id="h-cal"></div>
+  <div class="legend"><span><i style="background:var(--teal)"></i>All taken</span><span><i style="background:var(--yellow)"></i>Some taken</span><span><i style="box-shadow:inset 0 0 0 2.5px var(--pink)"></i>None logged</span></div>
+  <div class="sech"><h2 id="h-dayt"></h2><span id="h-dayc"></span></div>
+  <ul class="doses" id="h-list"></ul>
+</section>
+
+<style>
+.meds { display:grid; gap:10px; }
+.med { width:100%; border:0; text-align:left; background:var(--card); border-radius:26px; padding:14px; display:grid; grid-template-columns:64px minmax(0,1fr) auto; gap:14px; align-items:center; }
+.sw { width:64px; height:64px; border-radius:20px; background:var(--a); color:var(--on); display:grid; place-items:center; position:relative; overflow:hidden; isolation:isolate; }
+.sw::after { content:""; position:absolute; inset:0; z-index:-1; background:var(--b); clip-path:polygon(55% 0, 100% 0, 100% 45%); }
+.sw .ic { width:28px; height:28px; }
+.med b { font-size:19px; font-weight:700; display:block; }
+.med small { display:block; color:var(--soft); font-size:14px; }
+.med.off { opacity:.6; }
+.grp { font-size:15px; color:var(--soft); margin:26px 0 10px; font-weight:600; }
+</style>
+<section class="view" id="v-meds" hidden>
+  <h1 class="title">Medicines</h1>
+  <p class="lede">Times, days and no-food windows for each one.</p>
+  <div class="meds" id="m-list"></div>
+  <button class="btn main wide" id="b-add" style="margin-top:14px"><svg class="ic"><use href="#i-plus"/></svg>Add a medicine</button>
+</section>
+</main>
+
+<style>
+.dock { position:fixed; z-index:20; left:50%; bottom:calc(12px + env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; gap:4px; padding:6px; border-radius:99px; background:var(--dock); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); box-shadow:var(--shadow), inset 0 0 0 1px var(--line); width:min(calc(100% - 24px), 440px); }
+.dock a { flex:1; min-height:56px; border-radius:99px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; text-decoration:none; color:var(--soft); font-size:13px; font-weight:600; }
+.dock a[aria-current=page] { background:var(--ink); color:var(--bg); }
+</style>
+<nav class="dock" aria-label="Sections">
+  <a href="#today" data-v="today"><svg class="ic"><use href="#i-today"/></svg>Today</a>
+  <a href="#plan" data-v="plan"><svg class="ic"><use href="#i-cal"/></svg>Plan</a>
+  <a href="#history" data-v="history"><svg class="ic"><use href="#i-hist"/></svg>History</a>
+  <a href="#meds" data-v="meds"><svg class="ic"><use href="#i-pill"/></svg>Meds</a>
+</nav>
+
+<style>
+#scrim { position:fixed; inset:0; z-index:30; background:rgba(10,8,14,.45); opacity:0; pointer-events:none; transition:opacity .2s; }
+#scrim.on { opacity:1; pointer-events:auto; }
+#sheet { position:fixed; z-index:31; left:0; right:0; bottom:0; margin:0 auto; width:min(100%, 600px); max-height:90vh; overflow:auto; overscroll-behavior:contain; background:var(--bg); border-radius:30px 30px 0 0; padding:10px 20px calc(26px + env(safe-area-inset-bottom)); transform:translateY(105%); visibility:hidden; transition:transform .25s cubic-bezier(.2,.8,.2,1), visibility 0s .25s; box-shadow:var(--shadow); }
+#sheet.on { transform:none; visibility:visible; transition:transform .25s cubic-bezier(.2,.8,.2,1); }
+.grab { width:44px; height:5px; border-radius:3px; background:var(--line); margin:0 auto 12px; }
+.shd { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.shd h2 { margin:6px 0 2px; font-size:28px; font-weight:780; line-height:1.08; letter-spacing:-.02em; }
+.shd p { margin:0; color:var(--soft); }
+.stack { display:grid; gap:10px; margin-top:18px; }
+.row2 { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; }
+.fld { display:grid; gap:6px; margin-top:16px; }
+.fld > span, .fs > legend { font-size:14px; color:var(--soft); font-weight:600; padding:0; }
+.fs { border:0; padding:0; margin:16px 0 0; }
+input[type=text], input[type=time], select, textarea { width:100%; min-height:50px; border-radius:16px; border:1.5px solid var(--line); background:var(--card); padding:10px 14px; font-size:16px; }
+textarea { min-height:80px; resize:vertical; }
+.times { display:grid; gap:8px; }
+.times div { display:grid; grid-template-columns:minmax(0,1fr) 50px; gap:8px; }
+.seg { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+.seg button { flex:1 1 auto; min-height:46px; padding:0 14px; border-radius:99px; border:0; background:var(--card); font-weight:600; font-size:15px; }
+.seg button[aria-pressed=true] { background:var(--ink); color:var(--bg); }
+.days { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:6px; margin-top:6px; }
+.days button { aspect-ratio:1; max-height:48px; border-radius:50%; border:0; background:var(--card); font-weight:650; font-size:15px; }
+.days button[aria-pressed=true] { background:var(--ink); color:var(--bg); }
+.sws { display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
+.sws button { width:48px; height:48px; border-radius:50%; border:0; background:linear-gradient(118deg, var(--a) 0 58%, var(--b) 58%); }
+.sws button[aria-pressed=true] { box-shadow:0 0 0 3px var(--bg), 0 0 0 6px var(--ink); }
+.tog { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 0; border-bottom:1px solid var(--line); }
+.tog b { font-weight:600; display:block; } .tog small { color:var(--soft); display:block; font-size:14px; }
+.tog input { appearance:none; width:54px; height:32px; border-radius:99px; background:var(--card2); position:relative; flex:none; transition:background .15s; }
+.tog input::after { content:""; position:absolute; top:4px; left:4px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .15s; }
+.tog input:checked { background:var(--teal); } .tog input:checked::after { transform:translateX(22px); }
+.tog select { width:auto; min-height:44px; }
+.note { margin:12px 0 0; padding:14px 16px; border-radius:18px; background:var(--card); font-size:15px; color:var(--soft); }
+.note.err { color:var(--pinkt); }
+.sh3 { margin:26px 0 4px; font-size:18px; font-weight:750; }
+#toast { position:fixed; z-index:40; left:50%; bottom:calc(92px + env(safe-area-inset-bottom)); transform:translate(-50%, 20px); opacity:0; pointer-events:none; width:min(calc(100% - 24px), 520px); background:var(--ink); color:var(--bg); border-radius:20px; padding:14px 14px 14px 18px; display:flex; gap:12px; align-items:center; transition:opacity .2s, transform .2s; }
+#toast.on { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
+#toast span { flex:1; }
+#toast button { border:0; background:var(--bg); color:var(--ink); border-radius:99px; min-height:40px; padding:0 16px; font-weight:650; }
+</style>
+<div id="scrim"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"></div>
+<div id="toast" role="status"></div>
+
+<script src="core.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ic = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const { MIN, HOUR, DAY } = BM;
+const WD = [1, 2, 3, 4, 5, 6, 0], WDN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const STEPS = [0, 15, 30, 45, 60, 90, 120, 180, 240];
+let S = null, month = null, picked = null, swReg = null, toastT = 0;
+const now = () => Date.now();
+const T = ms => BM.clock(S, ms);
+const today = () => BM.dkey(now());
+const fmt = (ms, o) => new Intl.DateTimeFormat("en-GB", o).format(ms);
+const sameDay = (a, b) => BM.dkey(a) === BM.dkey(b);
+function dayName(ms) {
+  const diff = Math.round((BM.day0(ms) - BM.day0(now())) / DAY);
+  return diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : fmt(ms, { weekday: "short", day: "numeric", month: "short" });
+}
+const inTime = ms => { const m = Math.round((ms - now()) / MIN); return m < 1 ? "now" : "in " + BM.span(m * MIN); };
+const live = m => !m.deleted && !m.replaced && (m.periods || []).some(p => !p[1] || p[1] > today());
+const shown = m => !m.deleted && !m.replaced;
+const foodRule = m => m.food === "empty" ? "Empty stomach" : m.food === "with" ? "With food" : "";
+const medLine = m => [m.dose, foodRule(m)].filter(Boolean).join(" · ");
+const foodLong = m => m.food === "empty" ? [m.before && "no food " + BM.span(m.before * MIN) + " before", m.after && BM.span(m.after * MIN) + " after"].filter(Boolean).join(", ").replace(/^n/, "N") : m.food === "with" ? "Take with food" : "No food rule";
+const daysText = m => !m.days.length || m.days.length === 7 ? "Every day" : WD.filter(d => m.days.includes(d)).map(d => WDN[WD.indexOf(d)]).join(", ");
+const cls = m => "c-" + (m.color || "teal");
+const uid = () => "m" + now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/* ---------- saving, and keeping reminders in step ---------- */
+function persist() { return BM.save(S); }
+let syncing = null;
+function sync() {
+  if (!S.push.endpoint || !("Notification" in window) || Notification.permission !== "granted") return Promise.resolve();
+  if (syncing) return syncing.then(sync);
+  syncing = BM.syncWake(S, now(), fetch.bind(window)).then(ch => { S.push.err = ""; return persist(); })
+    .catch(e => { S.push.err = "Couldn't reach the reminder service just now. bishMED will try again when you next open it."; persist(); })
+    .finally(() => { syncing = null; });
+  return syncing;
+}
+function changed(msg, undo) { persist(); render(); sync(); if (msg) toast(msg, undo); }
+
+/* ---------- logging a dose ---------- */
+function mark(key, st, at) {
+  const before = S.log[key] ? { ...S.log[key] } : null, o = BM.find(S, key);
+  if (st) S.log[key] = { s: st, at: at || now() }; else delete S.log[key];
+  delete S.snooze[key];
+  let msg = st === "taken" ? "Logged " + o.med.name + " at " + T(S.log[key].at) : st === "skipped" ? "Marked " + o.med.name + " as skipped" : "Cleared " + o.med.name + " " + T(o.t);
+  if (st === "taken" && o.med.food === "empty" && o.med.after) msg += ". No food until " + T(S.log[key].at + o.med.after * MIN);
+  changed(msg, () => { if (before) S.log[key] = before; else delete S.log[key]; changed(); });
+}
+
+/* ---------- Today ---------- */
+function heroPick() {
+  const t = now(), list = BM.doses(S, t), open = list.filter(o => !o.log && o.t <= t);
+  if (open.length) return { o: open[0], kind: BM.status(open[0], t) };
+  const next = BM.range(S, t, t + 8 * DAY).find(o => !o.log);
+  return next ? { o: next, kind: "next", done: list.length > 0 && list.every(o => o.log) } : null;
+}
+function renderHero() {
+  const el = $("hero"), h = heroPick(), cuts = '<i class="cut a"></i><i class="cut b"></i>';
+  if (!S.meds.some(live)) {
+    el.className = "hero c-pink";
+    el.innerHTML = cuts + `<span class="chip">Getting started</span><div class="hero-name xl">Add your first medicine</div><p class="hero-sub">Give it a time and any no-food window, and bishMED keeps track from there.</p><div class="hero-act"><button class="btn ink" data-go="add">${ic("plus")}Add a medicine</button></div>`;
+    return;
+  }
+  if (!h) { el.className = "hero c-green"; el.innerHTML = cuts + `<span class="chip">This week</span><div class="hero-name xl">Nothing due in the next 7 days</div>`; return; }
+  const { o, kind } = h, m = o.med, isToday = sameDay(o.t, now());
+  const chip = kind === "due" ? `<span class="chip hot">Due now</span>` : kind === "late" ? `<span class="chip hot">Not logged</span>` : `<span class="chip">${h.done ? "All done today · next" : "Next"}</span>`;
+  const when = kind === "next" ? (isToday ? inTime(o.t) : dayName(o.t)) : isToday ? "Today" : dayName(o.t);
+  const canLog = kind !== "next" || isToday;
+  el.className = "hero " + cls(m);
+  el.innerHTML = cuts + chip + `<div class="hero-time">${T(o.t)}</div><div class="hero-name">${esc(m.name)}${m.dose ? " · " + esc(m.dose) : ""}</div>` +
+    `<p class="hero-sub">${esc(when)}${m.food === "empty" ? " · " + esc(foodLong(m)) : m.food === "with" ? " · Take with food" : ""}</p>` +
+    `<div class="hero-act">${canLog ? `<button class="btn ink" data-take="${esc(o.key)}">${ic("check")}Took it</button><button class="btn ghost" data-dose="${esc(o.key)}">More</button>` : `<button class="btn ghost" data-dose="${esc(o.key)}">Details</button>`}</div>`;
+}
+function renderFood() {
+  const el = $("food"), t = now(), f = BM.food(S, t);
+  if (!S.meds.some(m => live(m) && m.food === "empty")) { el.hidden = true; return; }
+  el.hidden = false;
+  const names = b => [...new Set(b.ws.map(w => w.o.med.name))].join(" and ");
+  const at = ms => (sameDay(ms, t) ? "" : dayName(ms).replace("Tomorrow", "tomorrow") + " ") + T(ms);
+  let head, sub;
+  if (!f.ok) { head = "No food until " + at(f.until); sub = BM.span(f.until - t) + " to go · for " + names(f.block); }
+  else if (f.block) { head = "Food OK until " + at(f.until); sub = "Then no food " + T(f.block.start) + "–" + T(f.block.end) + " for " + names(f.block); }
+  else { head = "Food OK"; sub = "No no-food times coming up"; }
+  const d0 = BM.day0(t).getTime(), d1 = BM.addDays(BM.day0(t), 1).getTime(), x = ms => Math.min(100, Math.max(0, (ms - d0) / (d1 - d0) * 100));
+  const bands = f.blocks.filter(b => b.end > d0 && b.start < d1).map(b => `<i class="band" style="left:${x(b.start)}%;width:${x(b.end) - x(b.start)}%"></i>`).join("");
+  const marks = BM.doses(S, t).map(o => { const taken = o.log && o.log.s === "taken"; return `<i class="mk ${cls(o.med)}" style="left:${x(taken ? o.log.at : o.t)}%" title="${esc(o.med.name)} ${T(o.t)}">${ic(taken ? "check" : "pill")}</i>`; }).join("");
+  const ticks = S.set.h12 ? ["12am", "6am", "12pm", "6pm", "12am"] : ["00", "06", "12", "18", "24"];
+  el.className = "food" + (f.ok ? "" : " no");
+  el.innerHTML = `<div class="fh"><span class="fi">${ic(f.ok ? "food" : "nofood")}</span><div><h2>${esc(head)}</h2><p>${esc(sub)}</p></div></div>` +
+    `<div class="ribbon" role="img" aria-label="Today's no-food times: ${esc(f.blocks.filter(b => b.end > d0 && b.start < d1).map(b => T(b.start) + " to " + T(b.end)).join(", ") || "none")}">${bands}${marks}<i class="nowl" style="left:${x(t)}%"></i></div>` +
+    `<div class="ticks">${ticks.map(s => `<span>${s}</span>`).join("")}</div>`;
+}
+function row(o, t) {
+  const st = BM.status(o, t), m = o.med;
+  const lab = st === "taken" ? ic("check") + "Taken " + T(o.log.at) : st === "skipped" ? "Skipped" : st === "due" ? "Due now" : st === "late" ? "Not logged" : sameDay(o.t, t) ? inTime(o.t) : "";
+  return `<li><button class="dose ${cls(m)}" data-dose="${esc(o.key)}"><span class="dt">${T(o.t)}</span><span class="dm"><b><i class="dot"></i>${esc(m.name)}</b>${medLine(m) ? `<small>${esc(medLine(m))}</small>` : ""}</span><span class="st s-${st}">${lab}</span></button></li>`;
+}
+function earliest() { let e = null; S.meds.forEach(m => (m.periods || []).forEach(p => { if (!e || p[0] < e) e = p[0]; })); return e; }
+function renderToday() {
+  const t = now(), list = BM.doses(S, t), taken = list.filter(o => o.log && o.log.s === "taken").length;
+  $("date").textContent = fmt(t, { weekday: "long", day: "numeric", month: "long" });
+  renderHero(); renderFood();
+  $("t-count").textContent = list.length ? taken + " of " + list.length + " taken" : "";
+  $("t-list").innerHTML = list.length ? list.map(o => row(o, t)).join("") : `<li><p class="empty">Nothing scheduled today.</p></li>`;
+  // streak: days in a row with every dose taken (today counts once it is complete)
+  const first = earliest(); let streak = list.length && taken === list.length ? 1 : 0;
+  for (let i = 1; i < 400 && first; i++) {
+    const d = BM.addDays(BM.day0(t), -i); if (BM.dkey(d) < first) break;
+    const ds = BM.doses(S, d); if (!ds.length) continue;
+    if (ds.every(o => o.log && o.log.s === "taken")) streak++; else break;
+  }
+  const fresh = first === today();
+  const days = [...Array(7)].map((_, i) => { const ds = BM.doses(S, BM.addDays(BM.day0(t), i - 6)); return ds.length && ds.every(o => o.log && o.log.s === "taken"); });
+  $("tiles").innerHTML = S.meds.some(live) ? `<div class="tile y"><span class="k">Streak</span><span class="big">${streak}</span><span class="lab">${streak === 1 ? "day" : "days"} in a row, all taken${fresh && !streak ? " · starts today" : ""}</span></div>` +
+    `<div class="tile p"><span class="k">Today</span><span class="big">${taken}/${list.length}</span><span class="lab">doses taken</span><div class="week" aria-label="Last 7 days, ${days.filter(Boolean).length} complete">${days.map(d => `<i class="${d ? "on" : ""}"></i>`).join("")}</div></div>` : "";
+}
+
+/* ---------- Plan ---------- */
+function renderPlan() {
+  const t = now();
+  $("p-list").innerHTML = [...Array(7)].map((_, i) => {
+    const d = BM.addDays(BM.day0(t), i), ds = BM.doses(S, d).filter(o => i > 0 || !o.log);
+    if (i === 0 && !ds.length) return "";
+    return `<div class="pday"><h3>${i === 0 ? "Today" : i === 1 ? "Tomorrow" : fmt(d, { weekday: "long" })}<small>${fmt(d, { day: "numeric", month: "short" })}</small></h3>` +
+      (ds.length ? `<ul class="doses">${ds.map(o => { const m = o.med; const w = m.food === "empty" && (m.before || m.after) ? `<span class="win">No food ${T(o.t - m.before * MIN)}–${T(o.t + m.after * MIN)}</span>` : m.food === "with" ? `<span class="win w">With food</span>` : "";
+        return `<li><button class="dose ${cls(m)}" data-dose="${esc(o.key)}"><span class="dt">${T(o.t)}</span><span class="dm"><b><i class="dot"></i>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ""}${w}</span><span class="st s-${BM.status(o, t)}">${i === 0 ? (BM.status(o, t) === "upcoming" ? inTime(o.t) : BM.status(o, t) === "due" ? "Due now" : "Not logged") : ""}</span></button></li>`; }).join("")}</ul>` : `<p class="empty">Nothing scheduled.</p>`) + `</div>`;
+  }).join("");
+}
+
+/* ---------- History ---------- */
+function dayState(d, t) {
+  const all = BM.doses(S, d); if (!all.length) return "none";
+  const due = all.filter(o => o.t <= t || o.log); if (!due.length) return "future";
+  const k = due.filter(o => o.log && o.log.s === "taken").length;
+  return k === due.length ? (due.length < all.length ? "open" : "full") : k ? "part" : "miss";
+}
+function renderHistory() {
+  const t = now(); month = month || BM.day0(t); picked = picked || BM.dkey(t);
+  const y = month.getFullYear(), mo = month.getMonth(), first = new Date(y, mo, 1), n = new Date(y, mo + 1, 0).getDate(), off = (first.getDay() + 6) % 7;
+  $("h-month").textContent = fmt(first, { month: "long", year: "numeric" });
+  $("h-next").disabled = y * 12 + mo >= BM.day0(t).getFullYear() * 12 + BM.day0(t).getMonth();
+  let cells = WDN.map(w => `<span class="wd">${w.slice(0, 1)}</span>`).join("") + "<span></span>".repeat(off), taken = 0, due = 0;
+  for (let i = 1; i <= n; i++) {
+    const d = new Date(y, mo, i), k = BM.dkey(d), st = dayState(d, t);
+    BM.doses(S, d).forEach(o => { if (o.t <= t || o.log) { due++; if (o.log && o.log.s === "taken") taken++; } });
+    const word = { full: "all taken", open: "taken so far", part: "some taken", miss: "none logged", future: "coming up", none: "nothing scheduled" }[st];
+    cells += `<button class="${st}${k === picked ? " sel" : ""}" data-day="${k}" aria-label="${fmt(d, { weekday: "long", day: "numeric", month: "long" })}, ${word}">${i}</button>`;
+  }
+  $("h-cal").innerHTML = cells;
+  $("h-sum").innerHTML = due ? `<span class="big">${Math.round(taken / due * 100)}%</span><p><b>${taken} of ${due}</b> doses taken in ${fmt(first, { month: "long" })}</p>` : `<span class="big">0</span><p>doses due in ${fmt(first, { month: "long" })} so far</p>`;
+  const pd = BM.fromKey(picked), ds = BM.doses(S, pd);
+  $("h-dayt").textContent = dayName(pd.getTime()) === "Today" ? "Today" : fmt(pd, { weekday: "long", day: "numeric", month: "long" });
+  $("h-dayc").textContent = ds.length ? ds.filter(o => o.log && o.log.s === "taken").length + " of " + ds.length + " taken" : "";
+  $("h-list").innerHTML = ds.length ? ds.map(o => row(o, t)).join("") : `<li><p class="empty">Nothing was scheduled.</p></li>`;
+}
+
+/* ---------- Meds ---------- */
+function medCard(m) {
+  return `<button class="med ${cls(m)}${live(m) ? "" : " off"}" data-med="${esc(m.id)}"><span class="sw">${ic("pill")}</span><span><b>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ""}<small>${esc(daysText(m))} · ${m.times.map(v => { const p = v.split(":").map(Number); return T(new Date(2000, 0, 1, p[0], p[1]).getTime()); }).join(", ")}</small><small>${esc(foodLong(m))}</small></span>${ic("right")}</button>`;
+}
+function renderMeds() {
+  const on = S.meds.filter(live), off = S.meds.filter(m => shown(m) && !live(m));
+  $("m-list").innerHTML = (on.length ? on.map(medCard).join("") : `<p class="empty">No medicines yet.</p>`) + (off.length ? `<p class="grp">Stopped</p>` + off.map(medCard).join("") : "");
+}
+
+/* ---------- views ---------- */
+const VIEWS = ["today", "plan", "history", "meds"];
+function render() {
+  if (!S) return;
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "today";
+  VIEWS.forEach(n => { $("v-" + n).hidden = n !== v; });
+  document.querySelectorAll(".dock a").forEach(a => { if (a.dataset.v === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  $("date").textContent = fmt(now(), { weekday: "long", day: "numeric", month: "long" });
+  ({ today: renderToday, plan: renderPlan, history: renderHistory, meds: renderMeds })[v]();
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html) { $("toast").classList.remove("on"); $("sheet").innerHTML = `<div class="grab"></div>` + html; $("sheet").classList.add("on"); $("scrim").classList.add("on"); $("sheet").scrollTop = 0; setTimeout(() => { const f = $("sheet").querySelector("[data-focus]"); if (f) f.focus(); }, 50); }
+function closeSheet() { $("sheet").classList.remove("on"); $("scrim").classList.remove("on"); }
+const head = (title, sub) => `<div class="shd"><div><h2 id="sh-t">${title}</h2>${sub ? `<p>${sub}</p>` : ""}</div><button class="iconbtn" data-close aria-label="Close">${ic("x")}</button></div>`;
+const hm = ms => { const d = new Date(ms); return BM.pad(d.getHours()) + ":" + BM.pad(d.getMinutes()); };
+
+function doseSheet(key) {
+  const o = BM.find(S, key); if (!o) return;
+  const m = o.med, t = now(), st = BM.status(o, t), future = o.t > t && !sameDay(o.t, t);
+  const state = { taken: "Taken at " + (o.log ? T(o.log.at) : ""), skipped: "Skipped", due: "Due now", late: "Not logged", upcoming: sameDay(o.t, t) ? "Due " + inTime(o.t) : "Coming up" }[st];
+  let acts = "";
+  if (o.log) acts = `<button class="btn line wide" data-unlog="${esc(key)}">Clear this entry</button>` + (o.log.s === "taken" ? timeRow(key, o.log.at, "Change time") : "");
+  else if (!future) acts = `<button class="btn main wide" data-take="${esc(key)}">${ic("check")}Took it now</button>` + timeRow(key, Math.min(t, o.t), "Took it at") + `<button class="btn line wide" data-skip="${esc(key)}">Mark as skipped</button>`;
+  else acts = `<p class="note">You can log this dose on the day.</p>`;
+  openSheet(head(esc(m.name) + (m.dose ? " · " + esc(m.dose) : ""), esc(dayName(o.t)) + " at " + T(o.t) + " · " + esc(state)) +
+    `<p class="note">${esc(foodLong(m))}${m.notes ? "<br>" + esc(m.notes) : ""}</p><div class="stack">${acts}</div>`);
+}
+function timeRow(key, ms, label) {
+  return `<div class="row2"><input type="time" id="d-time" value="${hm(ms)}" aria-label="Time taken"><button class="btn soft" data-logat="${esc(key)}">${label}</button></div>`;
+}
+function logAt(key) {
+  const o = BM.find(S, key), v = $("d-time").value; if (!o || !v) return;
+  const d = BM.fromKey(o.date), p = v.split(":").map(Number); let at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), p[0], p[1]).getTime();
+  if (at < o.t - 12 * HOUR) at += DAY; // a late-night dose taken after midnight
+  if (at > now() + MIN) { toast("That time hasn't happened yet."); return; }
+  closeSheet(); mark(key, "taken", at);
+}
+
+let draft = null;
+function medSheet(id) {
+  const m = id ? BM.medById(S, id) : null;
+  draft = m ? JSON.parse(JSON.stringify(m)) : { name: "", dose: "", color: BM.COLORS[S.meds.length % 6], times: ["09:00"], days: [], food: "none", before: 60, after: 120, notes: "" };
+  openSheet(head(m ? "Edit medicine" : "Add a medicine") + `<div id="mf"></div>`);
+  drawMed(m);
+}
+function drawMed(m) {
+  const d = draft, opts = v => STEPS.map(s => `<option value="${s}"${s === v ? " selected" : ""}>${s ? BM.span(s * MIN) : "None"}</option>`).join("");
+  $("mf").innerHTML =
+    `<label class="fld"><span>Name</span><input type="text" id="m-name" value="${esc(d.name)}" placeholder="For example, Tablets" autocomplete="off" data-focus></label>` +
+    `<label class="fld"><span>Dose (optional)</span><input type="text" id="m-dose" value="${esc(d.dose)}" placeholder="For example, 1 tablet" autocomplete="off"></label>` +
+    `<fieldset class="fs"><legend>Times</legend><div class="times">${d.times.map((v, i) => `<div><input type="time" id="m-t${i}" value="${esc(v)}" aria-label="Time ${i + 1}"><button class="iconbtn" data-rmtime="${i}" aria-label="Remove this time"${d.times.length < 2 ? " disabled" : ""}>${ic("x")}</button></div>`).join("")}</div><button class="btn soft" data-addtime style="margin-top:8px">${ic("plus")}Add a time</button></fieldset>` +
+    `<fieldset class="fs"><legend>Days</legend><div class="days">${WD.map((w, i) => `<button data-wd="${w}" aria-pressed="${!d.days.length || d.days.includes(w)}" aria-label="${WDN[i]}">${WDN[i].slice(0, 1)}</button>`).join("")}</div></fieldset>` +
+    `<fieldset class="fs"><legend>Food</legend><div class="seg">${[["none", "No rule"], ["with", "With food"], ["empty", "Empty stomach"]].map(([v, l]) => `<button data-food="${v}" aria-pressed="${d.food === v}">${l}</button>`).join("")}</div>` +
+    (d.food === "empty" ? `<div class="row2" style="grid-template-columns:1fr 1fr;margin-top:10px"><label class="fld" style="margin:0"><span>No food before</span><select id="m-before">${opts(d.before)}</select></label><label class="fld" style="margin:0"><span>No food after</span><select id="m-after">${opts(d.after)}</select></label></div>` : "") + `</fieldset>` +
+    `<fieldset class="fs"><legend>Colour</legend><div class="sws">${BM.COLORS.map(c => `<button class="c-${c}" data-color="${c}" aria-pressed="${d.color === c}" aria-label="${c}"></button>`).join("")}</div></fieldset>` +
+    `<label class="fld"><span>Notes (optional)</span><textarea id="m-notes" placeholder="Anything to remember about it">${esc(d.notes)}</textarea></label>` +
+    `<p class="note err" id="m-err" hidden></p>` +
+    `<div class="stack"><button class="btn main wide" data-savemed="${m ? esc(m.id) : ""}">Save</button>` +
+    (m ? (live(m) ? `<button class="btn line wide" data-stop="${esc(m.id)}">Stop taking it</button>` : `<button class="btn line wide" data-restart="${esc(m.id)}">Start taking it again</button>`) + `<button class="btn danger wide" data-del="${esc(m.id)}">Delete</button>` : "") + `</div>`;
+}
+function readMed() { // keep what has been typed before the form is redrawn
+  const d = draft; if (!$("m-name")) return;
+  d.name = $("m-name").value.trim(); d.dose = $("m-dose").value.trim(); d.notes = $("m-notes").value.trim();
+  d.times = d.times.map((v, i) => $("m-t" + i) ? $("m-t" + i).value : v);
+  if ($("m-before")) { d.before = +$("m-before").value; d.after = +$("m-after").value; }
+}
+function cutDay(m) { // a medicine changed or stopped today keeps today if a dose of it is already logged
+  return BM.doses(S, now()).some(o => o.med === m && o.log) ? BM.dkey(BM.addDays(BM.day0(now()), 1)) : today();
+}
+function closePeriods(m, cut) { m.periods = m.periods.filter(p => p[0] < cut).map(p => [p[0], !p[1] || p[1] > cut ? cut : p[1]]); }
+function saveMed(id) {
+  readMed(); const d = draft, err = $("m-err");
+  d.times = [...new Set(d.times.filter(Boolean))].sort();
+  if (!d.name) { err.textContent = "Give it a name."; err.hidden = false; return; }
+  if (!d.times.length) { err.textContent = "Add at least one time."; err.hidden = false; return; }
+  if (d.days.length === 7) d.days = [];
+  const fields = { name: d.name, dose: d.dose, color: d.color, times: d.times, days: d.days.slice().sort(), food: d.food, before: d.before, after: d.after, notes: d.notes };
+  const old = id ? BM.medById(S, id) : null;
+  if (!old) S.meds.push({ id: uid(), ...fields, periods: [[today(), null]] });
+  else {
+    const hasLog = Object.keys(S.log).some(k => k.startsWith(old.id + "|"));
+    const sched = old.times.join() !== fields.times.join() || old.days.slice().sort().join() !== fields.days.join();
+    if (sched && hasLog && live(old)) { // new version from the cut day, so past days keep the times that applied
+      const cut = cutDay(old), nid = uid();
+      closePeriods(old, cut); old.replaced = nid;
+      S.meds.push({ id: nid, ...fields, periods: [[cut, null]] });
+    } else Object.assign(old, fields);
+  }
+  closeSheet(); changed(id ? "Saved " + d.name : "Added " + d.name);
+}
+
+function settingsSheet() {
+  const st = S.set, can = !!swReg && "PushManager" in window && "Notification" in window;
+  const perm = "Notification" in window ? Notification.permission : "default", on = can && perm === "granted" && S.push.endpoint;
+  const next = on ? BM.events(S, now(), now() + 7 * DAY).find(e => BM.applies(S, e, e.at)) : null;
+  const status = !can ? "Reminders work when bishMED is opened from its own web address or installed on your phone."
+    : perm === "denied" ? "Notifications are blocked for bishMED. Allow them in the app's notification settings, then try again."
+    : on ? "Reminders are on." + (next ? " Next: " + dayName(next.at) + " at " + T(next.at) + "." : "") : "Reminders are off.";
+  openSheet(head("Settings") +
+    `<h3 class="sh3">Reminders</h3><p class="note${perm === "denied" || S.push.err ? " err" : ""}" id="r-status">${esc(S.push.err || status)}</p>` +
+    (can && perm !== "denied" ? `<div class="stack">${on ? `<button class="btn soft wide" data-test>${ic("bell")}Send a test reminder</button>` : `<button class="btn main wide" data-push>${ic("bell")}Turn on reminders</button>`}</div>` : "") +
+    `<label class="tog"><span><b>At dose time</b><small>With a Took it button on the notification</small></span><input type="checkbox" id="s-remind"${st.remind ? " checked" : ""}></label>` +
+    `<label class="tog"><span><b>When to stop eating</b><small>At the start of each no-food window</small></span><input type="checkbox" id="s-fast"${st.fast ? " checked" : ""}></label>` +
+    `<label class="tog"><span><b>When you can eat again</b><small>After a dose you logged</small></span><input type="checkbox" id="s-eat"${st.eat ? " checked" : ""}></label>` +
+    `<label class="tog"><span><b>If a dose isn't logged</b><small>Remind again after</small></span><select id="s-follow">${[0, 15, 30, 60].map(v => `<option value="${v}"${st.follow === v ? " selected" : ""}>${v ? v + " min" : "Off"}</option>`).join("")}</select></label>` +
+    `<h3 class="sh3">Display</h3><label class="tog"><span><b>12-hour clock</b><small>For example, 10:00am</small></span><input type="checkbox" id="s-h12"${st.h12 ? " checked" : ""}></label>` +
+    `<div class="fld"><span>Theme</span><div class="seg">${[["auto", "Match phone"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${st.theme === v}">${l}</button>`).join("")}</div></div>` +
+    `<h3 class="sh3">Your data</h3><p class="note">Your medicines and log stay on this phone. The reminder service only keeps the minutes at which to wake it.</p>` +
+    `<div class="stack"><button class="btn soft wide" data-export>Save a backup file</button><button class="btn soft wide" data-copy>Copy backup text</button><label class="btn soft wide" for="imp">Restore from a backup file</label><input type="file" id="imp" accept=".json,application/json" hidden></div>`);
+}
+function backup() { return JSON.stringify({ app: "bishMED", saved: new Date().toString(), meds: S.meds, log: S.log, set: S.set }, null, 1); }
+function enablePush() {
+  const out = $("r-status");
+  if (out) { out.textContent = "Setting up reminders…"; out.classList.remove("err"); }
+  Notification.requestPermission().then(p => {
+    if (p !== "granted") throw new Error("Notifications are blocked for bishMED. Allow them in the app's notification settings, then try again.");
+    return navigator.serviceWorker.ready;
+  }).then(reg => reg.pushManager.getSubscription().then(sub => sub || fetch(BM.PUSH + "/key").then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    .then(k => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64bytes(k.key) }))))
+    .then(sub => { if (S.push.endpoint !== sub.endpoint) S.push = { endpoint: sub.endpoint, sent: {} }; return persist().then(sync); })
+    .then(() => { settingsSheet(); toast("Reminders are on"); })
+    .catch(e => { if (out) { out.textContent = e.message || "Couldn't reach the reminder service. Check you're online and try again."; out.classList.add("err"); } });
+}
+function b64bytes(s) { const b = atob(s.replace(/-/g, "+").replace(/_/g, "/")), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; }
+
+/* ---------- small things ---------- */
+function toast(msg, undo, label) {
+  const el = $("toast"); clearTimeout(toastT);
+  el.innerHTML = `<span>${esc(msg)}</span>` + (undo ? `<button id="t-act">${label || "Undo"}</button>` : "");
+  el.classList.add("on");
+  if (undo) $("t-act").onclick = () => { el.classList.remove("on"); undo(); };
+  toastT = setTimeout(() => el.classList.remove("on"), undo ? 6000 : 3500);
+}
+function theme() {
+  const t = S.set.theme, r = document.documentElement;
+  r.classList.toggle("light", t === "light"); r.classList.toggle("dark", t === "dark");
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).backgroundColor;
+}
+
+/* ---------- taps ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("button, [data-day]"); if (!b) { if (e.target === $("scrim")) closeSheet(); return; }
+  const D = b.dataset;
+  if ("close" in D) closeSheet();
+  else if (D.take) { closeSheet(); mark(D.take, "taken"); }
+  else if (D.skip) { closeSheet(); mark(D.skip, "skipped"); }
+  else if (D.unlog) { closeSheet(); mark(D.unlog, null); }
+  else if (D.logat) logAt(D.logat);
+  else if (D.dose) doseSheet(D.dose);
+  else if (D.day) { picked = D.day; renderHistory(); }
+  else if (D.med) medSheet(D.med);
+  else if (D.go === "add" || b.id === "b-add") medSheet(null);
+  else if (b.id === "b-set") settingsSheet();
+  else if (b.id === "h-prev" || b.id === "h-next") { month = new Date(month.getFullYear(), month.getMonth() + (b.id === "h-prev" ? -1 : 1), 1); renderHistory(); }
+  else if ("addtime" in D) { readMed(); draft.times.push(draft.times[draft.times.length - 1] || "12:00"); drawMed(BM.medById(S, $("sheet").querySelector("[data-savemed]").dataset.savemed)); }
+  else if (D.rmtime) { readMed(); draft.times.splice(+D.rmtime, 1); drawMed(BM.medById(S, $("sheet").querySelector("[data-savemed]").dataset.savemed)); }
+  else if (D.wd) { readMed(); const w = +D.wd, all = draft.days.length ? draft.days : WD.slice(); draft.days = all.includes(w) ? all.filter(x => x !== w) : [...all, w]; if (!draft.days.length) draft.days = all; b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", draft.days.includes(+x.dataset.wd))); }
+  else if (D.food) { readMed(); draft.food = D.food; drawMed(BM.medById(S, $("sheet").querySelector("[data-savemed]").dataset.savemed)); }
+  else if (D.color) { draft.color = D.color; b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); }
+  else if ("savemed" in D) saveMed(D.savemed);
+  else if (D.stop) { const m = BM.medById(S, D.stop); closePeriods(m, cutDay(m)); Object.keys(S.snooze).forEach(k => k.startsWith(m.id + "|") && delete S.snooze[k]); closeSheet(); changed("Stopped " + m.name); }
+  else if (D.restart) { const m = BM.medById(S, D.restart); m.periods.push([today(), null]); closeSheet(); changed("Started " + m.name + " again"); }
+  else if (D.del) {
+    if (b.dataset.sure) { const m = BM.medById(S, D.del); closePeriods(m, cutDay(m)); m.deleted = true; closeSheet(); changed("Deleted " + m.name + ". Its past doses stay in History."); }
+    else { b.dataset.sure = 1; b.textContent = "Tap again to delete"; }
+  }
+  else if ("push" in D) enablePush();
+  else if ("test" in D) { S.test = now() + MIN; persist().then(sync).then(() => toast("A test reminder is on its way, in a minute or two")); }
+  else if (D.themeSet) { S.set.theme = D.themeSet; persist(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); }
+  else if ("export" in D) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([backup()], { type: "application/json" })); a.download = "bishmed-backup-" + today() + ".json"; document.body.appendChild(a); a.click(); a.remove(); }
+  else if ("copy" in D) navigator.clipboard.writeText(backup()).then(() => toast("Backup copied. Paste it somewhere safe."), () => toast("Couldn't copy here. Use Save a backup file."));
+});
+document.addEventListener("change", e => {
+  const t = e.target, k = { "s-remind": "remind", "s-fast": "fast", "s-eat": "eat", "s-h12": "h12" }[t.id];
+  if (k) { S.set[k] = t.checked; changed(); }
+  else if (t.id === "s-follow") { S.set.follow = +t.value; changed(); }
+  else if (t.id === "imp" && t.files[0]) t.files[0].text().then(txt => {
+    const d = JSON.parse(txt); if (!d || !Array.isArray(d.meds) || typeof d.log !== "object") throw new Error();
+    const prev = { meds: S.meds, log: S.log, set: S.set };
+    Object.assign(S, { meds: d.meds, log: d.log, set: Object.assign(BM.fresh().set, d.set) }); closeSheet(); theme();
+    changed("Restored " + d.meds.filter(shown).length + " medicines and their history", () => { Object.assign(S, prev); theme(); changed(); });
+  }).catch(() => toast("That file isn't a bishMED backup."));
+});
+$("scrim").addEventListener("click", closeSheet);
+addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+addEventListener("hashchange", () => { closeSheet(); render(); scrollTo(0, 0); });
+
+/* ---------- start ---------- */
+function reload() { return BM.load().then(s => { if (s) S = s; render(); }); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S) reload().then(sync); });
+if ("serviceWorker" in navigator) {
+  try { swReg = navigator.serviceWorker.register("sw.js"); swReg.catch(() => { swReg = null; }); } catch (e) { swReg = null; }
+  navigator.serviceWorker.addEventListener("message", e => {
+    if (e.data && e.data.type === "bishmed-state") reload();
+    if (e.data && e.data.type === "bishmed-update") toast("A new version of bishMED is ready", () => location.reload(), "Reload");
+  });
+}
+BM.load().then(s => {
+  S = s || BM.seed(now());
+  if (!s) persist();
+  theme(); render(); sync();
+  setInterval(() => { if (document.visibilityState === "visible") render(); }, 20000);
+});
+}
+</script>
+</body>
+</html>
