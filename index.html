@@ -76,12 +76,13 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 
 <main class="wrap">
 <style>
-.hero { position:relative; overflow:hidden; border-radius:34px; padding:22px 22px 22px; background:var(--a); color:var(--on); min-height:310px; display:flex; flex-direction:column; isolation:isolate; }
+.hero { position:relative; overflow:hidden; border-radius:34px; padding:22px 22px 22px; background:var(--a); color:var(--hi); min-height:310px; display:flex; flex-direction:column; isolation:isolate; }
+.hero { --hi:#fff; } .hero.c-yellow { --hi:#141018; } /* white text on the card, except on yellow where it wouldn't show */
 .hero .cut { position:absolute; inset:0; z-index:-1; }
 .hero .cut.a { background:var(--b); clip-path:polygon(64% 0, 100% 0, 100% 34%); }
-.hero .cut.b { background:var(--c); clip-path:polygon(100% 74%, 100% 100%, 76% 100%); }
-.chip { display:inline-flex; align-items:center; gap:6px; align-self:flex-start; padding:6px 13px; border-radius:99px; font-size:15px; font-weight:600; background:color-mix(in srgb, var(--on) 14%, transparent); }
-.chip.hot { background:var(--on); color:var(--a); }
+.hero .cut.b { background:var(--c); clip-path:polygon(100% 80%, 100% 100%, 84% 100%); }
+.chip { display:inline-flex; align-items:center; gap:6px; align-self:flex-start; padding:6px 13px; border-radius:99px; font-size:15px; font-weight:600; background:color-mix(in srgb, var(--hi) 20%, transparent); }
+.chip.hot { background:var(--hi); color:#141018; } .hero.c-yellow .chip.hot { color:var(--yellow); }
 .hero-time { font-size:clamp(68px, 22vw, 104px); font-weight:800; line-height:.92; letter-spacing:.08em; margin:18px 0 8px; font-variant-numeric:tabular-nums; }
 .hero-time .col { margin:0 .02em 0 -.02em; }
 .hero-time .ap { font-size:.36em; letter-spacing:.02em; margin-left:.1em; }
@@ -91,8 +92,8 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .hero-act { margin-top:auto; padding-top:22px; display:flex; gap:10px; flex-wrap:wrap; }
 .btn { height:54px; padding:0 24px; border-radius:99px; border:0; font-weight:650; font-size:17px; display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:transform .12s; }
 .btn:active { transform:scale(.97); }
-.btn.ink { background:var(--on); color:var(--a); flex:1 1 auto; }
-.btn.ghost { background:transparent; color:var(--on); box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--on) 40%, transparent); }
+.btn.ink { background:#fff; color:#141018; flex:1 1 auto; }
+.btn.ghost { background:transparent; color:var(--hi); box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--hi) 60%, transparent); }
 .btn.main { background:var(--ink); color:var(--bg); }
 .btn.soft { background:var(--card); color:var(--ink); }
 .btn.line { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 2px var(--line); }
