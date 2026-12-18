@@ -81,7 +81,8 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .hero .cut.b { background:var(--c); clip-path:polygon(100% 74%, 100% 100%, 76% 100%); }
 .chip { display:inline-flex; align-items:center; gap:6px; align-self:flex-start; padding:6px 13px; border-radius:99px; font-size:15px; font-weight:600; background:color-mix(in srgb, var(--on) 14%, transparent); }
 .chip.hot { background:var(--on); color:var(--a); }
-.hero-time { font-size:clamp(68px, 22vw, 104px); font-weight:850; line-height:.92; letter-spacing:-.045em; margin:18px 0 8px; font-variant-numeric:tabular-nums; }
+.hero-time { font-size:clamp(68px, 22vw, 104px); font-weight:850; line-height:.92; letter-spacing:-.015em; margin:18px 0 8px; font-variant-numeric:tabular-nums; }
+.hero-time .col { margin:0 .07em; }
 .hero-name { font-size:30px; font-weight:750; line-height:1.05; letter-spacing:-.02em; }
 .hero-name.xl { font-size:40px; margin-top:26px; }
 .hero-sub { margin:6px 0 0; font-size:16px; opacity:.86; }
@@ -108,13 +109,20 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .fh h2 { margin:0; font-size:25px; line-height:1.1; font-weight:750; letter-spacing:-.02em; }
 .fh p { margin:3px 0 0; font-size:15px; color:var(--soft); }
 .food.no .fh p { color:#141018; opacity:.8; }
-.ribbon { position:relative; height:46px; margin:20px 2px 8px; border-radius:16px; background:var(--track); }
-.band { position:absolute; top:0; bottom:0; background:var(--band); border-radius:16px; }
-.mk { position:absolute; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; background:var(--a); color:var(--on); box-shadow:0 0 0 3px var(--mkb); display:grid; place-items:center; }
+/* the strip shows 2 hours back to 4 hours ahead, and moves on as the day goes */
+.ribbon { position:relative; height:66px; margin:36px 2px 0; border-radius:18px; background:var(--track); }
+.band { position:absolute; top:0; bottom:0; background:var(--band); border-radius:18px; overflow:hidden; }
+.ribbon i { font-style:normal; }
+.band b.s { left:12px; } .band b.e { right:12px; }
+.band b { position:absolute; top:9px; z-index:1; font-size:14px; font-weight:700; white-space:nowrap; color:var(--bandink); font-variant-numeric:tabular-nums; }
+.food { --bandink:#141018; } .food.no { --bandink:var(--pink); }
+.mk { position:absolute; z-index:2; bottom:7px; width:30px; height:30px; margin-left:-15px; border-radius:50%; background:var(--a); color:var(--on); box-shadow:0 0 0 3px var(--mkb); display:grid; place-items:center; }
 .mk .ic { width:17px; height:17px; stroke-width:2.6; }
-.nowl { position:absolute; top:-7px; bottom:-7px; width:4px; margin-left:-2px; border-radius:2px; background:var(--ink); }
-.food.no .nowl { background:#fff; }
-.ticks { display:flex; justify-content:space-between; font-size:13px; color:var(--soft); padding:0 2px; font-variant-numeric:tabular-nums; }
+.nowl { position:absolute; top:-8px; bottom:-8px; width:4px; margin-left:-2px; border-radius:2px; background:var(--ink); }
+.nowt { position:absolute; top:-32px; transform:translateX(-50%); font-size:13px; font-weight:700; white-space:nowrap; }
+.food.no .nowl { background:#141018; }
+.ticks { position:relative; height:20px; margin:10px 2px 0; font-size:13px; color:var(--soft); font-variant-numeric:tabular-nums; }
+.ticks span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
 .food.no .ticks { color:#141018; opacity:.75; }
 </style>
   <article id="food" class="food"></article>
@@ -347,7 +355,7 @@ function renderHero() {
   const when = kind === "next" ? (isToday ? inTime(o.t) : dayName(o.t)) : isToday ? "Today" : dayName(o.t);
   const canLog = kind !== "next" || isToday;
   el.className = "hero " + cls(m);
-  el.innerHTML = cuts + chip + `<div class="hero-time">${T(o.t)}</div><div class="hero-name">${esc(m.name)}${m.dose ? " · " + esc(m.dose) : ""}</div>` +
+  el.innerHTML = cuts + chip + `<div class="hero-time">${esc(T(o.t)).replace(":", '<span class="col">:</span>')}</div><div class="hero-name">${esc(m.name)}${m.dose ? " · " + esc(m.dose) : ""}</div>` +
     `<p class="hero-sub">${esc(when)}${m.food === "empty" ? " · " + esc(foodLong(m)) : m.food === "with" ? " · Take with food" : ""}</p>` +
     `<div class="hero-act">${canLog ? `<button class="btn ink" data-take="${esc(o.key)}">${ic("check")}Took it</button><button class="btn ghost" data-dose="${esc(o.key)}">More</button>` : `<button class="btn ghost" data-dose="${esc(o.key)}">Details</button>`}</div>`;
 }
@@ -361,14 +369,32 @@ function renderFood() {
   if (!f.ok) { head = "No food until " + at(f.until); sub = BM.span(f.until - t) + " to go · for " + names(f.block); }
   else if (f.block) { head = "Food OK until " + at(f.until); sub = "Then no food " + T(f.block.start) + "–" + T(f.block.end) + " for " + names(f.block); }
   else { head = "Food OK"; sub = "No no-food times coming up"; }
-  const d0 = BM.day0(t).getTime(), d1 = BM.addDays(BM.day0(t), 1).getTime(), x = ms => Math.min(100, Math.max(0, (ms - d0) / (d1 - d0) * 100));
-  const bands = f.blocks.filter(b => b.end > d0 && b.start < d1).map(b => `<i class="band" style="left:${x(b.start)}%;width:${x(b.end) - x(b.start)}%"></i>`).join("");
-  const marks = BM.doses(S, t).map(o => { const taken = o.log && o.log.s === "taken"; return `<i class="mk ${cls(o.med)}" style="left:${x(taken ? o.log.at : o.t)}%" title="${esc(o.med.name)} ${T(o.t)}">${ic(taken ? "check" : "pill")}</i>`; }).join("");
-  const ticks = S.set.h12 ? ["12am", "6am", "12pm", "6pm", "12am"] : ["00", "06", "12", "18", "24"];
+  // A moving window: 2 hours back to 4 hours ahead, so "now" always sits a third of the way along.
+  const w0 = t - 2 * HOUR, w1 = t + 4 * HOUR, x = ms => Math.min(100, Math.max(0, (ms - w0) / (w1 - w0) * 100));
   el.className = "food" + (f.ok ? "" : " no");
+  const seen = f.blocks.filter(b => b.end > w0 && b.start < w1);
+  // each block shows its start time at its left edge and its end time at its right edge (checked for room below)
+  const bands = seen.map(b => `<i class="band" style="left:${x(b.start)}%;width:${x(b.end) - x(b.start)}%">` +
+    (b.start >= w0 ? `<b class="s">${T(b.start)}</b>` : "") + (b.end <= w1 ? `<b class="e">${T(b.end)}</b>` : "") + `</i>`).join("");
+  const marks = BM.range(S, w0 - DAY, w1 + DAY).map(o => {
+    const taken = o.log && o.log.s === "taken", at = taken ? o.log.at : o.t;
+    return at < w0 || at > w1 || (o.log && !taken) ? "" : `<i class="mk ${cls(o.med)}" style="left:${x(at)}%" title="${esc(o.med.name)} ${T(o.t)}">${ic(taken ? "check" : "pill")}</i>`;
+  }).join("");
+  const hourLab = ms => { const h = new Date(ms).getHours(); return S.set.h12 ? (h % 12 || 12) + (h < 12 ? "am" : "pm") : BM.pad(h) + ":00"; };
+  let ticks = "";
+  for (let h = Math.ceil(w0 / HOUR) * HOUR; h <= w1; h += HOUR) if (x(h) > 5 && x(h) < 95 && Math.abs(x(h) - x(t)) > 4) ticks += `<span style="left:${x(h)}%">${hourLab(h)}</span>`;
   el.innerHTML = `<div class="fh"><span class="fi">${ic(f.ok ? "food" : "nofood")}</span><div><h2>${esc(head)}</h2><p>${esc(sub)}</p></div></div>` +
-    `<div class="ribbon" role="img" aria-label="Today's no-food times: ${esc(f.blocks.filter(b => b.end > d0 && b.start < d1).map(b => T(b.start) + " to " + T(b.end)).join(", ") || "none")}">${bands}${marks}<i class="nowl" style="left:${x(t)}%"></i></div>` +
-    `<div class="ticks">${ticks.map(s => `<span>${s}</span>`).join("")}</div>`;
+    `<div class="ribbon" role="img" aria-label="Next few hours. No-food times: ${esc(seen.map(b => T(b.start) + " to " + T(b.end)).join(", ") || "none")}">${bands}${marks}<i class="nowl" style="left:${x(t)}%"></i><span class="nowt" style="left:${x(t)}%">Now ${T(t)}</span></div>` +
+    `<div class="ticks">${ticks}</div>`;
+  // hide a time that doesn't fit inside its block, or that the "now" line or the other time would run through
+  const nx = el.querySelector(".ribbon").clientWidth * x(t) / 100;
+  el.querySelectorAll(".band").forEach(bd => {
+    let end = -1;
+    bd.querySelectorAll("b").forEach(lb => {
+      const L = bd.offsetLeft + lb.offsetLeft, R = L + lb.offsetWidth;
+      if (lb.offsetLeft < 6 || lb.offsetLeft + lb.offsetWidth > bd.clientWidth - 6 || (nx > L - 8 && nx < R + 8) || L < end + 10) lb.hidden = true; else end = R;
+    });
+  });
 }
 function row(o, t) {
   const st = BM.status(o, t), m = o.med;
