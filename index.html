@@ -153,6 +153,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .tile { border-radius:28px; padding:18px 18px 20px; min-height:150px; display:flex; flex-direction:column; position:relative; overflow:hidden; isolation:isolate; }
 .tile.y { background:var(--yellow); color:#141018; }
 .tile.p { background:var(--purple); color:#fff; }
+.tile.wide { grid-column:1 / -1; min-height:136px; }
 .tile .k { font-size:15px; font-weight:600; opacity:.85; }
 .tile .big { font-size:48px; font-weight:850; line-height:1; letter-spacing:.01em; margin-top:auto; font-variant-numeric:tabular-nums; }
 .tile .lab { font-size:15px; margin-top:4px; opacity:.9; }
@@ -266,6 +267,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .med b { font-size:19px; font-weight:700; display:block; }
 .med small { display:block; color:var(--soft); font-size:14px; }
 .med.off { opacity:.6; }
+.med small.from { color:var(--pinkt); font-weight:650; margin-top:2px; }
 .grp { font-size:15px; color:var(--soft); margin:26px 0 10px; font-weight:600; }
 </style>
 <section class="view" id="v-meds" hidden>
@@ -303,7 +305,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .fld { display:grid; gap:6px; margin-top:16px; }
 .fld > span, .fs > legend { font-size:14px; color:var(--soft); font-weight:600; padding:0; }
 .fs { border:0; padding:0; margin:16px 0 0; }
-input[type=text], input[type=time], select, textarea { width:100%; min-height:50px; border-radius:16px; border:1.5px solid var(--line); background:var(--card); padding:10px 14px; font-size:16px; }
+input[type=text], input[type=time], input[type=date], input[type=datetime-local], select, textarea { width:100%; min-height:50px; border-radius:16px; border:1.5px solid var(--line); background:var(--card); padding:10px 14px; font-size:16px; }
 textarea { min-height:80px; resize:vertical; }
 .times { display:grid; gap:8px; }
 .times div { display:grid; grid-template-columns:minmax(0,1fr) 50px; gap:8px; }
@@ -358,9 +360,13 @@ const live = m => !m.deleted && !m.replaced && (m.periods || []).some(p => !p[1]
 const shown = m => !m.deleted && !m.replaced;
 const foodRule = m => m.food === "empty" ? "Empty stomach" : m.food === "with" ? "With food" : "";
 const medLine = m => [m.dose, foodRule(m)].filter(Boolean).join(" · ");
-const foodLong = m => m.food === "empty" ? [m.before && "no food " + BM.span(m.before * MIN) + " before", m.after && BM.span(m.after * MIN) + " after"].filter(Boolean).join(", ").replace(/^n/, "N") : m.food === "with" ? "Take with food" : "No food rule";
+const foodLong = m => (m.food === "empty" ? [m.before && "no food " + BM.span(m.before * MIN) + " before", m.after && BM.span(m.after * MIN) + " after"].filter(Boolean).join(", ").replace(/^n/, "N") : m.food === "with" ? "Take with food" : "No food rule").replace(/(\d) (h|min)/g, "$1\u00a0$2");
 const daysText = m => !m.days.length || m.days.length === 7 ? "Every day" : WD.filter(d => m.days.includes(d)).map(d => WDN[WD.indexOf(d)]).join(", ");
 const cls = m => "c-" + (m.color || "teal");
+// the first day of a medicine's current run, and whether that is still to come
+const startOf = m => { const p = m.periods || []; return p.length ? p[p.length - 1][0] : today(); };
+const later = m => startOf(m) > today();
+const daysTo = ms => Math.round((BM.day0(ms) - BM.day0(now())) / DAY);
 const uid = () => "m" + now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 /* ---------- saving, and keeping reminders in step ---------- */
@@ -390,7 +396,7 @@ function mark(key, st, at) {
 function heroPick() {
   const t = now(), list = BM.doses(S, t), open = list.filter(o => !o.log && o.t <= t);
   if (open.length) return { o: open[0], kind: BM.status(open[0], t) };
-  const next = BM.range(S, t, t + 8 * DAY).find(o => !o.log);
+  const next = BM.range(S, t, t + 60 * DAY).find(o => !o.log);
   return next ? { o: next, kind: "next", done: list.length > 0 && list.every(o => o.log) } : null;
 }
 function renderHero() {
@@ -400,10 +406,11 @@ function renderHero() {
     el.innerHTML = cuts + `<span class="chip">Getting started</span><div class="hero-name xl">Add your first medicine</div><p class="hero-sub">Give it a time and any no-food window, and bishMED keeps track from there.</p><div class="hero-act"><button class="btn ink" data-go="add">${ic("plus")}Add a medicine</button></div>`;
     return;
   }
-  if (!h) { el.className = "hero c-green"; el.innerHTML = cuts + `<span class="chip">This week</span><div class="hero-name xl">Nothing due in the next 7 days</div>`; return; }
+  if (!h) { el.className = "hero c-green"; el.innerHTML = cuts + `<span class="chip">Coming up</span><div class="hero-name xl">Nothing scheduled</div>`; return; }
   const { o, kind } = h, m = o.med, isToday = sameDay(o.t, now());
-  const chip = kind === "due" ? `<span class="chip hot">Due now</span>` : kind === "late" ? `<span class="chip hot">Not logged</span>` : `<span class="chip">${h.done ? "All done today · next" : "Next"}</span>`;
-  const when = kind === "next" ? (isToday ? inTime(o.t) : dayName(o.t)) : isToday ? "Today" : dayName(o.t);
+  const first = kind === "next" && o.date === startOf(m) && later(m) && o.hm === m.times.slice().sort()[0];
+  const chip = kind === "due" ? `<span class="chip hot">Due now</span>` : kind === "late" ? `<span class="chip hot">Not logged</span>` : `<span class="chip">${first ? "First dose" : h.done ? "All done today · next" : "Next"}</span>`;
+  const when = kind === "next" ? (isToday ? inTime(o.t) : dayName(o.t) + (daysTo(o.t) > 1 ? " · in " + daysTo(o.t) + "\u00a0days" : "")) : isToday ? "Today" : dayName(o.t);
   const canLog = kind !== "next" || isToday;
   el.className = "hero " + cls(m);
   el.innerHTML = cuts + chip + `<div class="hero-time">${esc(T(o.t)).replace(":", '<span class="col">:</span>').replace(/(am|pm)$/, '<span class="ap">$1</span>')}</div><div class="hero-name">${esc(m.name)}${m.dose ? " · " + esc(m.dose) : ""}</div>` +
@@ -419,7 +426,11 @@ function renderFood() {
   let head, sub;
   if (!f.ok) { head = "No food until " + at(f.until); sub = BM.span(f.until - t) + " to go · for " + names(f.block); }
   else if (f.block) { head = "Food OK until " + at(f.until); sub = "Then no food " + T(f.block.start) + "–" + T(f.block.end) + " for " + names(f.block); }
-  else { head = "Food OK"; sub = "No no-food times coming up"; }
+  else {
+    head = "Food OK";
+    const n = BM.range(S, t, t + 60 * DAY).find(o => o.med.food === "empty" && (o.med.before || o.med.after));
+    sub = n ? "Next no-food time " + dayName(n.t) + ", " + T(n.t - n.med.before * MIN) + "–" + T(n.t + n.med.after * MIN) : "No no-food times coming up";
+  }
   // A moving window: 2 hours back to 4 hours ahead, so "now" always sits a third of the way along.
   const w0 = t - 2 * HOUR, w1 = t + 4 * HOUR, x = ms => Math.min(100, Math.max(0, (ms - w0) / (w1 - w0) * 100));
   el.className = "food" + (f.ok ? "" : " no");
@@ -468,15 +479,22 @@ function renderToday() {
   }
   const fresh = first === today();
   const days = [...Array(7)].map((_, i) => { const ds = BM.doses(S, BM.addDays(BM.day0(t), i - 6)); return ds.length && ds.every(o => o.log && o.log.s === "taken"); });
+  const soon = S.meds.filter(live).map(startOf).sort()[0];
+  if (!list.length && soon > today()) {
+    const d = BM.fromKey(soon).getTime();
+    $("tiles").innerHTML = `<div class="tile y wide"><span class="k">First dose</span><span class="big">${fmt(d, { day: "numeric", month: "short" })}</span><span class="lab">${fmt(d, { weekday: "long" })}${daysTo(d) > 1 ? ", in " + daysTo(d) + " days" : ""}</span></div>`;
+    return;
+  }
   $("tiles").innerHTML = S.meds.some(live) ? `<div class="tile y"><span class="k">Streak</span><span class="big">${streak}</span><span class="lab">${streak === 1 ? "day" : "days"} in a row, all taken${fresh && !streak ? " · starts today" : ""}</span></div>` +
     `<div class="tile p"><span class="k">Today</span><span class="big">${taken}/${list.length}</span><span class="lab">doses taken</span><div class="week" aria-label="Last 7 days, ${days.filter(Boolean).length} complete">${days.map(d => `<i class="${d ? "on" : ""}"></i>`).join("")}</div></div>` : "";
 }
 
 /* ---------- Plan ---------- */
 function renderPlan() {
-  const t = now();
-  $("p-list").innerHTML = [...Array(7)].map((_, i) => {
-    const d = BM.addDays(BM.day0(t), i), ds = BM.doses(S, d).filter(o => i > 0 || !o.log);
+  const t = now(), has = i => BM.doses(S, BM.addDays(BM.day0(t), i)).some(o => i > 0 || !o.log);
+  let s0 = 0; while (s0 < 60 && !has(s0)) s0++; if (s0 === 60) s0 = 0;
+  $("p-list").innerHTML = (s0 > 1 ? `<p class="empty" style="margin-bottom:22px">Nothing scheduled until ${fmt(BM.addDays(BM.day0(t), s0), { weekday: "long", day: "numeric", month: "long" })}.</p>` : "") + [...Array(7)].map((_, j) => {
+    const i = s0 + j, d = BM.addDays(BM.day0(t), i), ds = BM.doses(S, d).filter(o => i > 0 || !o.log);
     if (i === 0 && !ds.length) return "";
     return `<div class="pday"><h3>${i === 0 ? "Today" : i === 1 ? "Tomorrow" : fmt(d, { weekday: "long" })}<small>${fmt(d, { day: "numeric", month: "short" })}</small></h3>` +
       (ds.length ? `<ul class="doses">${ds.map(o => { const m = o.med; const w = m.food === "empty" && (m.before || m.after) ? `<span class="win">No food ${T(o.t - m.before * MIN)}–${T(o.t + m.after * MIN)}</span>` : m.food === "with" ? `<span class="win w">With food</span>` : "";
@@ -513,7 +531,7 @@ function renderHistory() {
 
 /* ---------- Meds ---------- */
 function medCard(m) {
-  return `<button class="med ${cls(m)}${live(m) ? "" : " off"}" data-med="${esc(m.id)}"><span class="sw">${ic("pill")}</span><span><b>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ""}<small>${esc(daysText(m))} · ${m.times.map(v => { const p = v.split(":").map(Number); return T(new Date(2000, 0, 1, p[0], p[1]).getTime()); }).join(", ")}</small><small>${esc(foodLong(m))}</small></span>${ic("right")}</button>`;
+  return `<button class="med ${cls(m)}${live(m) ? "" : " off"}" data-med="${esc(m.id)}"><span class="sw">${ic("pill")}</span><span><b>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ""}<small>${esc(daysText(m))} · ${m.times.map(v => { const p = v.split(":").map(Number); return T(new Date(2000, 0, 1, p[0], p[1]).getTime()); }).join(", ")}</small><small>${esc(foodLong(m))}</small>${live(m) && later(m) ? `<small class="from">Starts ${esc(dayName(BM.fromKey(startOf(m)).getTime()))}</small>` : ""}</span>${ic("right")}</button>`;
 }
 function renderMeds() {
   const on = S.meds.filter(live), off = S.meds.filter(m => shown(m) && !live(m));
@@ -563,6 +581,7 @@ let draft = null;
 function medSheet(id) {
   const m = id ? BM.medById(S, id) : null;
   draft = m ? JSON.parse(JSON.stringify(m)) : { name: "", dose: "", color: BM.COLORS[S.meds.length % 6], times: ["09:00"], days: [], food: "none", before: 60, after: 120, notes: "" };
+  draft.start = m ? startOf(m) : today();
   openSheet(head(m ? "Edit medicine" : "Add a medicine") + `<div id="mf"></div>`);
   drawMed(m);
 }
@@ -573,6 +592,7 @@ function drawMed(m) {
     `<label class="fld"><span>Dose (optional)</span><input type="text" id="m-dose" value="${esc(d.dose)}" placeholder="For example, 1 tablet" autocomplete="off"></label>` +
     `<fieldset class="fs"><legend>Times</legend><div class="times">${d.times.map((v, i) => `<div><input type="time" id="m-t${i}" value="${esc(v)}" aria-label="Time ${i + 1}"><button class="iconbtn" data-rmtime="${i}" aria-label="Remove this time"${d.times.length < 2 ? " disabled" : ""}>${ic("x")}</button></div>`).join("")}</div><button class="btn soft" data-addtime style="margin-top:8px">${ic("plus")}Add a time</button></fieldset>` +
     `<fieldset class="fs"><legend>Days</legend><div class="days">${WD.map((w, i) => `<button data-wd="${w}" aria-pressed="${!d.days.length || d.days.includes(w)}" aria-label="${WDN[i]}">${WDN[i].slice(0, 1)}</button>`).join("")}</div></fieldset>` +
+    (!m || live(m) ? `<label class="fld"><span>Starts on</span><input type="date" id="m-start" value="${esc(d.start)}"></label>` : "") +
     `<fieldset class="fs"><legend>Food</legend><div class="seg">${[["none", "No rule"], ["with", "With food"], ["empty", "Empty stomach"]].map(([v, l]) => `<button data-food="${v}" aria-pressed="${d.food === v}">${l}</button>`).join("")}</div>` +
     (d.food === "empty" ? `<div class="row2" style="grid-template-columns:1fr 1fr;margin-top:10px"><label class="fld" style="margin:0"><span>No food before</span><select id="m-before">${opts(d.before)}</select></label><label class="fld" style="margin:0"><span>No food after</span><select id="m-after">${opts(d.after)}</select></label></div>` : "") + `</fieldset>` +
     `<fieldset class="fs"><legend>Colour</legend><div class="sws">${BM.COLORS.map(c => `<button class="c-${c}" data-color="${c}" aria-pressed="${d.color === c}" aria-label="${c}"></button>`).join("")}</div></fieldset>` +
@@ -586,6 +606,11 @@ function readMed() { // keep what has been typed before the form is redrawn
   d.name = $("m-name").value.trim(); d.dose = $("m-dose").value.trim(); d.notes = $("m-notes").value.trim();
   d.times = d.times.map((v, i) => $("m-t" + i) ? $("m-t" + i).value : v);
   if ($("m-before")) { d.before = +$("m-before").value; d.after = +$("m-after").value; }
+  if ($("m-start")) d.start = $("m-start").value;
+}
+function setStart(m, k) { // move the start of the current run, never back into an earlier one
+  const ps = m.periods, last = ps[ps.length - 1], prev = ps.length > 1 ? ps[ps.length - 2][1] : null;
+  last[0] = prev && k < prev ? prev : k;
 }
 function cutDay(m) { // a medicine changed or stopped today keeps today if a dose of it is already logged
   return BM.doses(S, now()).some(o => o.med === m && o.log) ? BM.dkey(BM.addDays(BM.day0(now()), 1)) : today();
@@ -596,20 +621,21 @@ function saveMed(id) {
   d.times = [...new Set(d.times.filter(Boolean))].sort();
   if (!d.name) { err.textContent = "Give it a name."; err.hidden = false; return; }
   if (!d.times.length) { err.textContent = "Add at least one time."; err.hidden = false; return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.start || "")) { err.textContent = "Choose the day you start taking it."; err.hidden = false; return; }
   if (d.days.length === 7) d.days = [];
   const fields = { name: d.name, dose: d.dose, color: d.color, times: d.times, days: d.days.slice().sort(), food: d.food, before: d.before, after: d.after, notes: d.notes };
   const old = id ? BM.medById(S, id) : null;
-  if (!old) S.meds.push({ id: uid(), ...fields, periods: [[today(), null]] });
+  if (!old) S.meds.push({ id: uid(), ...fields, periods: [[d.start, null]] });
   else {
     const hasLog = Object.keys(S.log).some(k => k.startsWith(old.id + "|"));
     const sched = old.times.join() !== fields.times.join() || old.days.slice().sort().join() !== fields.days.join();
     if (sched && hasLog && live(old)) { // new version from the cut day, so past days keep the times that applied
       const cut = cutDay(old), nid = uid();
       closePeriods(old, cut); old.replaced = nid;
-      S.meds.push({ id: nid, ...fields, periods: [[cut, null]] });
-    } else Object.assign(old, fields);
+      S.meds.push({ id: nid, ...fields, periods: [[d.start > cut ? d.start : cut, null]] });
+    } else { Object.assign(old, fields); if (live(old)) setStart(old, d.start); }
   }
-  closeSheet(); changed(id ? "Saved " + d.name : "Added " + d.name);
+  closeSheet(); changed((id ? "Saved " : "Added ") + d.name + (d.start > today() ? ". Starts " + dayName(BM.fromKey(d.start).getTime()) : ""));
 }
 
 function settingsSheet() {

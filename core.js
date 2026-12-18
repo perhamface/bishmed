@@ -135,10 +135,13 @@
   }
 
   /* The reminder service wakes the phone at whole minutes. The app (and the service worker after each wake-up)
-     keeps the next 7 days booked, adding new minutes and cancelling ones that are no longer needed. */
+     keeps the next 8 or so days booked, adding new minutes and cancelling ones that are no longer needed. */
   function wakeTimes(s, now) {
-    var seen = {};
-    events(s, now + 30000, now + 7 * DAY).forEach(function (e) { seen[Math.floor(e.at / MIN) * MIN] = 1; });
+    var seen = {}, any = false, reach = now + 8.5 * DAY; // the service accepts up to 9 days ahead
+    events(s, now + 30000, reach).forEach(function (e) { seen[Math.floor(e.at / MIN) * MIN] = 1; any = true; });
+    // Nothing to remind about within reach, but a medicine starts later: book one quiet wake-up a few days on,
+    // so the service worker books its reminders once they come within reach.
+    if (!any && range(s, reach, now + 60 * DAY).length) { var d = day0(now + 8 * DAY); seen[new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime()] = 1; }
     return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; }).slice(0, 120);
   }
   function syncWake(s, now, fetchFn) {
