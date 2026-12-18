@@ -81,9 +81,10 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .hero .cut.b { background:var(--c); clip-path:polygon(100% 74%, 100% 100%, 76% 100%); }
 .chip { display:inline-flex; align-items:center; gap:6px; align-self:flex-start; padding:6px 13px; border-radius:99px; font-size:15px; font-weight:600; background:color-mix(in srgb, var(--on) 14%, transparent); }
 .chip.hot { background:var(--on); color:var(--a); }
-.hero-time { font-size:clamp(68px, 22vw, 104px); font-weight:850; line-height:.92; letter-spacing:-.015em; margin:18px 0 8px; font-variant-numeric:tabular-nums; }
-.hero-time .col { margin:0 .07em; }
-.hero-name { font-size:30px; font-weight:750; line-height:1.05; letter-spacing:-.02em; }
+.hero-time { font-size:clamp(68px, 22vw, 104px); font-weight:800; line-height:.92; letter-spacing:.08em; margin:18px 0 8px; font-variant-numeric:tabular-nums; }
+.hero-time .col { margin:0 .02em 0 -.02em; }
+.hero-time .ap { font-size:.36em; letter-spacing:.02em; margin-left:.1em; }
+.hero-name { font-size:30px; font-weight:750; line-height:1.05; letter-spacing:0; }
 .hero-name.xl { font-size:40px; margin-top:26px; }
 .hero-sub { margin:6px 0 0; font-size:16px; opacity:.86; }
 .hero-act { margin-top:auto; padding-top:22px; display:flex; gap:10px; flex-wrap:wrap; }
@@ -107,7 +108,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .fi { width:52px; height:52px; border-radius:50%; display:grid; place-items:center; flex:none; background:var(--green); color:#141018; }
 .food.no .fi { background:#fff; color:var(--pink); }
 .food.no .fh h2 { color:#fff; }
-.fh h2 { margin:0; font-size:25px; line-height:1.1; font-weight:750; letter-spacing:-.02em; }
+.fh h2 { margin:0; font-size:25px; line-height:1.1; font-weight:750; letter-spacing:.01em; }
 .fh p { margin:3px 0 0; font-size:15px; color:var(--soft); }
 .food.no .fh p { color:#fff; }
 /* the strip shows 2 hours back to 4 hours ahead, and moves on as the day goes */
@@ -134,7 +135,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .sech span { color:var(--soft); font-size:15px; }
 .doses { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
 .dose { width:100%; border:0; text-align:left; background:var(--card); border-radius:24px; padding:14px 16px; min-height:68px; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; }
-.dt { min-width:58px; font-size:21px; font-weight:750; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+.dt { min-width:58px; font-size:21px; font-weight:750; font-variant-numeric:tabular-nums; letter-spacing:.01em; }
 .dm b { display:flex; align-items:center; gap:8px; font-size:17px; font-weight:650; }
 .dm small { display:block; color:var(--soft); font-size:14px; }
 .dot { width:12px; height:12px; border-radius:50%; flex:none; background:linear-gradient(118deg, var(--a) 0 60%, var(--b) 60%); }
@@ -151,7 +152,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .tile.y { background:var(--yellow); color:#141018; }
 .tile.p { background:var(--purple); color:#fff; }
 .tile .k { font-size:15px; font-weight:600; opacity:.85; }
-.tile .big { font-size:48px; font-weight:850; line-height:1; letter-spacing:-.04em; margin-top:auto; font-variant-numeric:tabular-nums; }
+.tile .big { font-size:48px; font-weight:850; line-height:1; letter-spacing:.01em; margin-top:auto; font-variant-numeric:tabular-nums; }
 .tile .lab { font-size:15px; margin-top:4px; opacity:.9; }
 .tile::after { content:""; position:absolute; inset:0; z-index:-1; }
 .tile.y::after { background:var(--orange); clip-path:polygon(70% 0, 100% 0, 100% 44%); }
@@ -181,7 +182,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 <style>
 .hsum { border-radius:30px; padding:20px 22px; background:var(--teal); color:#141018; display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 18px; align-items:end; position:relative; overflow:hidden; isolation:isolate; }
 .hsum::after { content:""; position:absolute; inset:0; z-index:-1; background:var(--yellow); clip-path:polygon(78% 0, 100% 0, 100% 60%); }
-.hsum .big { font-size:64px; font-weight:850; line-height:.9; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+.hsum .big { font-size:64px; font-weight:850; line-height:.9; letter-spacing:.01em; font-variant-numeric:tabular-nums; }
 .hsum p { margin:0; font-size:16px; }
 .mnav { display:flex; align-items:center; justify-content:space-between; margin:22px 0 10px; }
 .mnav h2 { margin:0; font-size:22px; font-weight:750; }
@@ -356,7 +357,7 @@ function renderHero() {
   const when = kind === "next" ? (isToday ? inTime(o.t) : dayName(o.t)) : isToday ? "Today" : dayName(o.t);
   const canLog = kind !== "next" || isToday;
   el.className = "hero " + cls(m);
-  el.innerHTML = cuts + chip + `<div class="hero-time">${esc(T(o.t)).replace(":", '<span class="col">:</span>')}</div><div class="hero-name">${esc(m.name)}${m.dose ? " · " + esc(m.dose) : ""}</div>` +
+  el.innerHTML = cuts + chip + `<div class="hero-time">${esc(T(o.t)).replace(":", '<span class="col">:</span>').replace(/(am|pm)$/, '<span class="ap">$1</span>')}</div><div class="hero-name">${esc(m.name)}${m.dose ? " · " + esc(m.dose) : ""}</div>` +
     `<p class="hero-sub">${esc(when)}${m.food === "empty" ? " · " + esc(foodLong(m)) : m.food === "with" ? " · Take with food" : ""}</p>` +
     `<div class="hero-act">${canLog ? `<button class="btn ink" data-take="${esc(o.key)}">${ic("check")}Took it</button><button class="btn ghost" data-dose="${esc(o.key)}">More</button>` : `<button class="btn ghost" data-dose="${esc(o.key)}">Details</button>`}</div>`;
 }
