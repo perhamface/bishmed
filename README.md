@@ -8,6 +8,7 @@ Open it at https://perhamface.github.io/bishmed/ and add it to your Home screen 
 
 - **Today:** the next dose in large type with a Took it button, whether you can eat now and until when, a 24-hour ribbon of no-food windows, today's doses, and your streak.
 - **Plan:** the next 7 days, each dose with its no-food window.
+- **Effects:** log side effects with how bad they were, when they started and notes. Each entry shows how long after a dose it started, with 14-day and 30-day patterns and a summary to share.
 - **History:** a month calendar of what was taken, with each day's doses. Past doses can be logged or corrected.
 - **Meds:** name, dose, times, days, food rule (none, with food, or empty stomach with minutes before and after) and a colour.
 - **Reminders:** at dose time (with Took it and In 15 min buttons), when to stop eating, when you can eat again, and a follow-up if a dose isn't logged.

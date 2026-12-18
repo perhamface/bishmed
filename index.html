@@ -53,6 +53,7 @@ button { cursor:pointer; }
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21.5h4"/></symbol>
+  <symbol id="i-fx" viewBox="0 0 24 24"><path d="M3 12.5h4l2.5-6.5 4.5 13 2.5-6.5H21"/></symbol>
 </svg>
 
 <style>
@@ -180,6 +181,52 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 </section>
 
 <style>
+.fxhero { position:relative; overflow:hidden; isolation:isolate; border-radius:34px; padding:22px; background:var(--purple); color:#fff; }
+.fxhero::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--green); clip-path:polygon(72% 0, 100% 0, 100% 30%); }
+.fxhero::after { content:""; position:absolute; inset:0; z-index:-1; background:var(--pink); clip-path:polygon(0 84%, 0 100%, 20% 100%); }
+.fxhero h2 { margin:0; font-size:32px; font-weight:800; line-height:1.05; max-width:12ch; }
+.fxhero p { margin:8px 0 0; font-size:16px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+.chips button { min-height:44px; padding:0 16px; border-radius:99px; border:0; background:rgba(255,255,255,.2); color:#fff; font-weight:600; font-size:15px; }
+.fxhero .btn { margin-top:14px; background:#fff; color:#5e3a7a; }
+.chips.ink { margin-top:6px; } .chips.ink button { background:var(--card); color:var(--ink); }
+.chips.ink button[aria-pressed=true] { background:var(--ink); color:var(--bg); }
+.seg.sev button[data-sev="1"][aria-pressed=true] { background:var(--yellow); color:#141018; }
+.seg.sev button[data-sev="2"][aria-pressed=true] { background:var(--orange); color:#141018; }
+.seg.sev button[data-sev="3"][aria-pressed=true] { background:var(--pink); color:#141018; }
+.strip { display:grid; grid-template-columns:repeat(14, minmax(0,1fr)); gap:5px; }
+.strip i { aspect-ratio:1; border-radius:9px; background:var(--card); }
+.strip i.now { box-shadow:inset 0 0 0 2.5px var(--ink); }
+.s1, .strip i.s1, .bar i.s1 { background:var(--yellow); } .s2, .strip i.s2, .bar i.s2 { background:var(--orange); } .s3, .strip i.s3, .bar i.s3 { background:var(--pink); }
+.strip-l { display:flex; justify-content:space-between; font-size:13px; color:var(--soft); margin-top:8px; }
+.pat { display:grid; gap:16px; background:var(--card); border-radius:28px; padding:18px; }
+.pt { display:flex; justify-content:space-between; gap:10px; font-size:17px; } .pt b { font-weight:650; } .pt span { color:var(--soft); font-size:15px; white-space:nowrap; }
+.bar { height:14px; border-radius:7px; display:flex; overflow:hidden; margin:8px 0 6px; gap:2px; }
+.bar i { height:100%; }
+.pr small { display:block; color:var(--soft); font-size:14px; }
+.s-sev1 { background:var(--yellow); color:#141018; } .s-sev2 { background:var(--orange); color:#141018; } .s-sev3 { background:var(--pink); color:#141018; }
+.fxday { font-size:15px; font-weight:650; color:var(--soft); margin:10px 4px 0; }
+.fxday:first-child { margin-top:0; }
+.fxafter { margin:8px 2px 0; font-size:15px; color:var(--soft); }
+</style>
+<section class="view" id="v-effects" hidden>
+  <h1 class="title">Side effects</h1>
+  <p class="lede">Log what you notice, and see how long after a dose it started.</p>
+  <article class="fxhero" id="fx-hero"></article>
+  <div id="fx-more">
+    <div class="sech"><h2>Last 14 days</h2><span id="fx-14"></span></div>
+    <div class="strip" id="fx-strip"></div>
+    <div class="strip-l"><span id="fx-from"></span><span>Today</span></div>
+    <div class="legend"><span><i style="background:var(--yellow)"></i>Mild</span><span><i style="background:var(--orange)"></i>Moderate</span><span><i style="background:var(--pink)"></i>Severe</span></div>
+    <div class="sech"><h2>Last 30 days</h2></div>
+    <div class="pat" id="fx-pat"></div>
+    <div class="sech"><h2>Logged</h2></div>
+    <ul class="doses" id="fx-list"></ul>
+    <button class="btn soft wide" data-fxshare style="margin-top:14px">Share a summary</button>
+  </div>
+</section>
+
+<style>
 .hsum { border-radius:30px; padding:20px 22px; background:var(--teal); color:#141018; display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 18px; align-items:end; position:relative; overflow:hidden; isolation:isolate; }
 .hsum::after { content:""; position:absolute; inset:0; z-index:-1; background:var(--yellow); clip-path:polygon(78% 0, 100% 0, 100% 60%); }
 .hsum .big { font-size:64px; font-weight:850; line-height:.9; letter-spacing:.01em; font-variant-numeric:tabular-nums; }
@@ -236,6 +283,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 <nav class="dock" aria-label="Sections">
   <a href="#today" data-v="today"><svg class="ic"><use href="#i-today"/></svg>Today</a>
   <a href="#plan" data-v="plan"><svg class="ic"><use href="#i-cal"/></svg>Plan</a>
+  <a href="#effects" data-v="effects"><svg class="ic"><use href="#i-fx"/></svg>Effects</a>
   <a href="#history" data-v="history"><svg class="ic"><use href="#i-hist"/></svg>History</a>
   <a href="#meds" data-v="meds"><svg class="ic"><use href="#i-pill"/></svg>Meds</a>
 </nav>
@@ -472,14 +520,14 @@ function renderMeds() {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ["today", "plan", "history", "meds"];
+const VIEWS = ["today", "plan", "effects", "history", "meds"];
 function render() {
   if (!S) return;
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "today";
   VIEWS.forEach(n => { $("v-" + n).hidden = n !== v; });
   document.querySelectorAll(".dock a").forEach(a => { if (a.dataset.v === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   $("date").textContent = fmt(now(), { weekday: "long", day: "numeric", month: "long" });
-  ({ today: renderToday, plan: renderPlan, history: renderHistory, meds: renderMeds })[v]();
+  ({ today: renderToday, plan: renderPlan, effects: renderEffects, history: renderHistory, meds: renderMeds })[v]();
 }
 
 /* ---------- sheets ---------- */
@@ -582,7 +630,7 @@ function settingsSheet() {
     `<h3 class="sh3">Your data</h3><p class="note">Your medicines and log stay on this phone. The reminder service only keeps the minutes at which to wake it.</p>` +
     `<div class="stack"><button class="btn soft wide" data-export>Save a backup file</button><button class="btn soft wide" data-copy>Copy backup text</button><label class="btn soft wide" for="imp">Restore from a backup file</label><input type="file" id="imp" accept=".json,application/json" hidden></div>`);
 }
-function backup() { return JSON.stringify({ app: "bishMED", saved: new Date().toString(), meds: S.meds, log: S.log, set: S.set }, null, 1); }
+function backup() { return JSON.stringify({ app: "bishMED", saved: new Date().toString(), meds: S.meds, log: S.log, fx: S.fx, set: S.set }, null, 1); }
 function enablePush() {
   const out = $("r-status");
   if (out) { out.textContent = "Setting up reminders…"; out.classList.remove("err"); }
@@ -596,6 +644,93 @@ function enablePush() {
     .catch(e => { if (out) { out.textContent = e.message || "Couldn't reach the reminder service. Check you're online and try again."; out.classList.add("err"); } });
 }
 function b64bytes(s) { const b = atob(s.replace(/-/g, "+").replace(/_/g, "/")), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; }
+
+/* ---------- Side effects ----------
+   Each entry: { id, what, sev (1 mild, 2 moderate, 3 severe), at (when it started), note }.
+   How long after a dose is worked out from the log: the last dose taken in the 24 hours before. */
+const SEV = ["", "Mild", "Moderate", "Severe"];
+const FXDEF = ["Headache", "Nausea", "Dizziness", "Tiredness", "Upset stomach", "Heartburn", "Dry mouth", "Poor sleep", "Rash", "Aches"];
+const fxChips = () => [...new Set([...S.fx.slice().sort((a, b) => b.at - a.at).map(f => f.what), ...FXDEF])].slice(0, 10);
+function afterDose(at) {
+  let best = null;
+  Object.keys(S.log).forEach(k => { const l = S.log[k]; if (l.s === "taken" && l.at <= at && at - l.at <= DAY && (!best || l.at > best.at)) best = { at: l.at, med: BM.medById(S, k.split("|")[0]) }; });
+  return best && best.med ? best : null;
+}
+const gapText = ms => ms < 5 * MIN ? "within 5 min" : BM.span(Math.round(ms / (5 * MIN)) * 5 * MIN);
+const afterText = f => { const d = afterDose(f.at); return d ? gapText(f.at - d.at) + " after " + d.med.name : "No dose logged in the 24 h before"; };
+const common = list => { const n = {}; list.forEach(x => n[x] = (n[x] || 0) + 1); return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; };
+function fxGroups(from) {
+  const g = {};
+  S.fx.filter(f => f.at >= from).forEach(f => { const k = f.what.trim().toLowerCase(); (g[k] = g[k] || { what: f.what, list: [] }).list.push(f); });
+  return Object.values(g).sort((a, b) => b.list.length - a.list.length).map(x => {
+    const gaps = x.list.map(f => { const d = afterDose(f.at); return d ? { gap: f.at - d.at, name: d.med.name } : null; }).filter(Boolean).sort((a, b) => a.gap - b.gap);
+    return { ...x, n: x.list.length, sev: [1, 2, 3].map(v => x.list.filter(f => f.sev === v).length),
+      usual: gaps.length > 1 ? "usually " + gapText(gaps[Math.floor(gaps.length / 2)].gap) + " after " + common(gaps.map(y => y.name)) : gaps.length ? gapText(gaps[0].gap) + " after " + gaps[0].name : "" };
+  });
+}
+function renderEffects() {
+  const t = now(), week = S.fx.filter(f => f.at > t - 7 * DAY).length;
+  $("fx-hero").innerHTML = `<h2>How are you feeling?</h2><p>${S.fx.length ? (week ? week + " logged in the last 7 days. Tap one to log it again." : "Nothing logged in the last 7 days.") : "Tap anything you notice. bishMED records how long after a dose it started."}</p>` +
+    `<div class="chips">${fxChips().map(w => `<button data-fxnew="${esc(w)}">${esc(w)}</button>`).join("")}</div><button class="btn wide" data-fxnew="">${ic("plus")}Log something else</button>`;
+  $("fx-more").hidden = !S.fx.length;
+  if (!S.fx.length) return;
+  const days = [...Array(14)].map((_, i) => BM.addDays(BM.day0(t), i - 13));
+  const worst = d => S.fx.filter(f => sameDay(f.at, d)).reduce((m, f) => Math.max(m, f.sev), 0);
+  $("fx-strip").innerHTML = days.map((d, i) => { const w = worst(d); return `<i class="${w ? "s" + w : ""}${i === 13 ? " now" : ""}" title="${fmt(d, { weekday: "short", day: "numeric", month: "short" })}${w ? ", worst " + SEV[w].toLowerCase() : ", none"}"></i>`; }).join("");
+  $("fx-strip").setAttribute("aria-label", "Last 14 days: side effects on " + days.filter(d => worst(d)).length + " days");
+  $("fx-from").textContent = fmt(days[0], { day: "numeric", month: "short" });
+  $("fx-14").textContent = days.filter(d => worst(d)).length + " of 14 days";
+  const groups = fxGroups(t - 30 * DAY), max = groups.length ? groups[0].n : 1;
+  $("fx-pat").innerHTML = groups.length ? groups.map(g => `<div class="pr"><div class="pt"><b>${esc(g.what)}</b><span>${g.n} ${g.n === 1 ? "time" : "times"}</span></div>` +
+    `<div class="bar" style="width:${Math.max(10, g.n / max * 100)}%">${g.sev.map((k, i) => k ? `<i class="s${i + 1}" style="flex:${k}"></i>` : "").join("")}</div>` +
+    `<small>${esc([g.sev.map((k, i) => k ? k + " " + SEV[i + 1].toLowerCase() : "").filter(Boolean).join(", "), g.usual].filter(Boolean).join(" · "))}</small></div>`).join("")
+    : `<p class="pr"><small>Nothing in the last 30 days.</small></p>`;
+  let html = "", last = "";
+  S.fx.slice().sort((a, b) => b.at - a.at).slice(0, 60).forEach(f => {
+    const k = BM.dkey(f.at);
+    if (k !== last) { html += `<li class="fxday">${esc(dayName(f.at) === "Today" || dayName(f.at) === "Yesterday" ? dayName(f.at) : fmt(f.at, { weekday: "long", day: "numeric", month: "long" }))}</li>`; last = k; }
+    html += `<li><button class="dose" data-fx="${esc(f.id)}"><span class="dt">${T(f.at)}</span><span class="dm"><b>${esc(f.what)}</b><small>${esc(afterText(f))}${f.note ? " · " + esc(f.note) : ""}</small></span><span class="st s-sev${f.sev}">${SEV[f.sev]}</span></button></li>`;
+  });
+  $("fx-list").innerHTML = html;
+}
+let fxDraft = null;
+const dtl = ms => { const d = new Date(ms); return BM.dkey(d) + "T" + BM.pad(d.getHours()) + ":" + BM.pad(d.getMinutes()); };
+const fromDtl = v => { const m = /^(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(v || ""); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime() : NaN; };
+function fxSheet(id, what) {
+  const f = id ? S.fx.find(x => x.id === id) : null;
+  fxDraft = f ? { ...f } : { what: what || "", sev: 1, at: now(), note: "" };
+  const opts = fxChips(), d = fxDraft;
+  if (d.what && !opts.includes(d.what)) opts.unshift(d.what);
+  openSheet(head(f ? "Edit side effect" : "Log a side effect") +
+    `<fieldset class="fs"><legend>What did you notice?</legend><div class="chips ink">${opts.map(w => `<button data-fxwhat="${esc(w)}" aria-pressed="${w === d.what}">${esc(w)}</button>`).join("")}</div></fieldset>` +
+    `<label class="fld"><span>Or type it</span><input type="text" id="fx-what" value="${esc(d.what)}" placeholder="For example, blurred vision" autocomplete="off"></label>` +
+    `<fieldset class="fs"><legend>How bad?</legend><div class="seg sev">${[1, 2, 3].map(v => `<button data-sev="${v}" aria-pressed="${d.sev === v}">${SEV[v]}</button>`).join("")}</div></fieldset>` +
+    `<p class="note" id="fx-111"${d.sev === 3 ? "" : " hidden"}>If a reaction is severe or worrying, contact your GP or pharmacist, or call NHS 111. In an emergency, call 999.</p>` +
+    `<label class="fld"><span>When did it start?</span><input type="datetime-local" id="fx-at" value="${dtl(d.at)}" max="${dtl(now())}"></label><p class="fxafter" id="fx-after">${esc(afterText(d))}</p>` +
+    `<label class="fld"><span>Notes (optional)</span><textarea id="fx-note" placeholder="How long it lasted, anything else worth noting">${esc(d.note)}</textarea></label>` +
+    `<p class="note err" id="fx-err" hidden></p><div class="stack"><button class="btn main wide" data-savefx="${f ? esc(f.id) : ""}">Save</button>${f ? `<button class="btn danger wide" data-delfx="${esc(f.id)}">Delete</button>` : ""}</div>`);
+}
+function saveFx(id) {
+  const what = $("fx-what").value.trim(), at = fromDtl($("fx-at").value), err = $("fx-err");
+  const no = msg => { err.textContent = msg; err.hidden = false; };
+  if (!what) return no("Choose or type what you noticed.");
+  if (!at) return no("Add when it started.");
+  if (at > now() + MIN) return no("That time hasn't happened yet.");
+  const rec = { id: id || "fx" + now().toString(36) + Math.random().toString(36).slice(2, 5), what, sev: fxDraft.sev, at, note: $("fx-note").value.trim() };
+  const before = S.fx.slice();
+  S.fx = id ? S.fx.map(x => x.id === id ? rec : x) : [...S.fx, rec];
+  closeSheet(); changed((id ? "Updated " : "Logged ") + what + ", " + afterText(rec).replace(/^No dose/, "no dose"), () => { S.fx = before; changed(); });
+}
+function fxSummary() {
+  const t = now(), from = t - 30 * DAY, list = S.fx.filter(f => f.at >= from).sort((a, b) => a.at - b.at);
+  const lines = ["Side effects logged in bishMED, " + fmt(from, { day: "numeric", month: "short" }) + " to " + fmt(t, { day: "numeric", month: "short", year: "numeric" }), ""];
+  const meds = S.meds.filter(live);
+  if (meds.length) lines.push("Medicines: " + meds.map(m => m.name + (m.dose ? " (" + m.dose + ")" : "") + " at " + m.times.join(", ")).join("; "), "");
+  fxGroups(from).forEach(g => lines.push(g.what + ": " + g.n + (g.n === 1 ? " time" : " times") + " (" + g.sev.map((k, i) => k ? k + " " + SEV[i + 1].toLowerCase() : "").filter(Boolean).join(", ") + ")" + (g.usual ? ", " + g.usual : "")));
+  lines.push("", "Each entry:");
+  list.forEach(f => lines.push(fmt(f.at, { weekday: "short", day: "numeric", month: "short" }) + " " + T(f.at) + " · " + f.what + " · " + SEV[f.sev] + " · " + afterText(f) + (f.note ? " · " + f.note : "")));
+  return lines.join("\n");
+}
 
 /* ---------- small things ---------- */
 function toast(msg, undo, label) {
@@ -638,11 +773,25 @@ document.addEventListener("click", e => {
     if (b.dataset.sure) { const m = BM.medById(S, D.del); closePeriods(m, cutDay(m)); m.deleted = true; closeSheet(); changed("Deleted " + m.name + ". Its past doses stay in History."); }
     else { b.dataset.sure = 1; b.textContent = "Tap again to delete"; }
   }
+  else if ("fxnew" in D) fxSheet(null, D.fxnew);
+  else if (D.fx) fxSheet(D.fx);
+  else if (D.fxwhat) { $("fx-what").value = D.fxwhat; b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); }
+  else if (D.sev) { fxDraft.sev = +D.sev; b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); $("fx-111").hidden = fxDraft.sev !== 3; }
+  else if ("savefx" in D) saveFx(D.savefx);
+  else if (D.delfx) {
+    if (b.dataset.sure) { const before = S.fx.slice(); S.fx = S.fx.filter(x => x.id !== D.delfx); closeSheet(); changed("Deleted the entry", () => { S.fx = before; changed(); }); }
+    else { b.dataset.sure = 1; b.textContent = "Tap again to delete"; }
+  }
+  else if ("fxshare" in D) { const text = fxSummary(); (navigator.share ? navigator.share({ title: "Side effects", text }) : Promise.reject()).catch(e => { if (e && e.name === "AbortError") return; return navigator.clipboard.writeText(text).then(() => toast("Summary copied. Paste it into a message or email."), () => toast("Couldn't share or copy from here.")); }); }
   else if ("push" in D) enablePush();
   else if ("test" in D) { S.test = now() + MIN; persist().then(sync).then(() => toast("A test reminder is on its way, in a minute or two")); }
   else if (D.themeSet) { S.set.theme = D.themeSet; persist(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); }
   else if ("export" in D) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([backup()], { type: "application/json" })); a.download = "bishmed-backup-" + today() + ".json"; document.body.appendChild(a); a.click(); a.remove(); }
   else if ("copy" in D) navigator.clipboard.writeText(backup()).then(() => toast("Backup copied. Paste it somewhere safe."), () => toast("Couldn't copy here. Use Save a backup file."));
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "fx-at" && fxDraft) { fxDraft.at = fromDtl(e.target.value) || fxDraft.at; $("fx-after").textContent = afterText(fxDraft); }
+  if (e.target.id === "fx-what") $("sheet").querySelectorAll("[data-fxwhat]").forEach(x => x.setAttribute("aria-pressed", x.dataset.fxwhat === e.target.value.trim()));
 });
 document.addEventListener("change", e => {
   const t = e.target, k = { "s-remind": "remind", "s-fast": "fast", "s-eat": "eat", "s-h12": "h12" }[t.id];
@@ -650,8 +799,8 @@ document.addEventListener("change", e => {
   else if (t.id === "s-follow") { S.set.follow = +t.value; changed(); }
   else if (t.id === "imp" && t.files[0]) t.files[0].text().then(txt => {
     const d = JSON.parse(txt); if (!d || !Array.isArray(d.meds) || typeof d.log !== "object") throw new Error();
-    const prev = { meds: S.meds, log: S.log, set: S.set };
-    Object.assign(S, { meds: d.meds, log: d.log, set: Object.assign(BM.fresh().set, d.set) }); closeSheet(); theme();
+    const prev = { meds: S.meds, log: S.log, fx: S.fx, set: S.set };
+    Object.assign(S, { meds: d.meds, log: d.log, fx: Array.isArray(d.fx) ? d.fx : [], set: Object.assign(BM.fresh().set, d.set) }); closeSheet(); theme();
     changed("Restored " + d.meds.filter(shown).length + " medicines and their history", () => { Object.assign(S, prev); theme(); changed(); });
   }).catch(() => toast("That file isn't a bishMED backup."));
 });
