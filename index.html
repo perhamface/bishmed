@@ -53,6 +53,7 @@ button { cursor:pointer; }
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21.5h4"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 24 24"><path d="M14 14.6V5a2 2 0 0 0-4 0v9.6a4 4 0 1 0 4 0zM12 9v7.5"/></symbol>
   <symbol id="i-fx" viewBox="0 0 24 24"><path d="M3 12.5h4l2.5-6.5 4.5 13 2.5-6.5H21"/></symbol>
 </svg>
 
@@ -210,18 +211,46 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .fxday { font-size:15px; font-weight:650; color:var(--soft); margin:10px 4px 0; }
 .fxday:first-child { margin-top:0; }
 .fxafter { margin:8px 2px 0; font-size:15px; color:var(--soft); }
+/* temperature: a card with the latest reading, a 14-day chart, and its rows in the log */
+.tcard { margin-top:14px; position:relative; overflow:hidden; isolation:isolate; border-radius:34px; padding:22px; background:var(--orange); color:#141018; }
+.tcard::after { content:""; position:absolute; inset:0; z-index:-1; background:var(--yellow); clip-path:polygon(76% 0, 100% 0, 100% 42%); }
+.tcard.hot { background:var(--pink); color:#fff; } .tcard.hot::after { background:var(--orange); }
+.tcard .top { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:16px; font-weight:650; }
+.tcard .tag { padding:6px 13px; border-radius:99px; font-size:15px; font-weight:650; background:rgba(20,16,24,.14); white-space:nowrap; }
+.tcard.hot .tag { background:#fff; color:#141018; }
+.tcard .big { font-size:68px; font-weight:800; line-height:.95; letter-spacing:.01em; margin:14px 0 6px; font-variant-numeric:tabular-nums; }
+.tcard .big small { font-size:.42em; font-weight:700; margin-left:.06em; vertical-align:.95em; }
+.tcard .big.none { font-size:34px; line-height:1.05; }
+.tcard p { margin:0; font-size:16px; }
+.tcard .btn { margin-top:18px; background:#fff; color:#141018; }
+.tchart { background:var(--card); border-radius:28px; padding:14px 12px 10px; }
+.tchart svg { display:block; width:100%; height:180px; overflow:visible; }
+.tchart text { font:13px "Outfit", system-ui, sans-serif; fill:var(--soft); }
+.tin { display:grid; grid-template-columns:56px minmax(0,1fr) 56px; gap:10px; align-items:center; margin-top:14px; }
+.tin .iconbtn { width:56px; height:56px; font-size:28px; font-weight:600; }
+.tin label { display:flex; align-items:baseline; justify-content:center; gap:4px; background:var(--card); border-radius:20px; padding:6px 12px; }
+.tin input[type=text] { width:4.2ch; min-height:0; border:0; border-radius:0; background:transparent; font-size:56px; font-weight:800; text-align:center; padding:0; font-variant-numeric:tabular-nums; }
+.tin span { font-size:24px; font-weight:700; color:var(--soft); }
+.dm b .ic { width:18px; height:18px; }
 </style>
 <section class="view" id="v-effects" hidden>
-  <h1 class="title">Side effects</h1>
-  <p class="lede">Log what you notice, and see how long after a dose it started.</p>
+  <h1 class="title">Effects</h1>
+  <p class="lede">Side effects and your temperature, and how they line up with your doses.</p>
   <article class="fxhero" id="fx-hero"></article>
+  <article class="tcard" id="tp-card"></article>
+  <div id="tp-more">
+    <div class="sech"><h2>Temperature</h2><span id="tp-14"></span></div>
+    <div class="tchart"><svg id="tp-chart" role="img"></svg></div>
+  </div>
   <div id="fx-more">
-    <div class="sech"><h2>Last 14 days</h2><span id="fx-14"></span></div>
+    <div class="sech"><h2>Side effects</h2><span id="fx-14"></span></div>
     <div class="strip" id="fx-strip"></div>
     <div class="strip-l"><span id="fx-from"></span><span>Today</span></div>
     <div class="legend"><span><i style="background:var(--yellow)"></i>Mild</span><span><i style="background:var(--orange)"></i>Moderate</span><span><i style="background:var(--pink)"></i>Severe</span></div>
     <div class="sech"><h2>Last 30 days</h2></div>
     <div class="pat" id="fx-pat"></div>
+  </div>
+  <div id="lg-more">
     <div class="sech"><h2>Logged</h2></div>
     <ul class="doses" id="fx-list"></ul>
     <button class="btn soft wide" data-fxshare style="margin-top:14px">Share a summary</button>
@@ -652,12 +681,13 @@ function settingsSheet() {
     `<label class="tog"><span><b>When to stop eating</b><small>At the start of each no-food window</small></span><input type="checkbox" id="s-fast"${st.fast ? " checked" : ""}></label>` +
     `<label class="tog"><span><b>When you can eat again</b><small>After a dose you logged</small></span><input type="checkbox" id="s-eat"${st.eat ? " checked" : ""}></label>` +
     `<label class="tog"><span><b>If a dose isn't logged</b><small>Remind again after</small></span><select id="s-follow">${[0, 15, 30, 60].map(v => `<option value="${v}"${st.follow === v ? " selected" : ""}>${v ? v + " min" : "Off"}</option>`).join("")}</select></label>` +
+    `<h3 class="sh3">Temperature</h3><label class="tog"><span><b>Mark as high from</b><small>Readings at or above this show as High</small></span><select id="s-fever">${[...Array(21)].map((_, i) => 37 + i / 10).map(v => `<option value="${v.toFixed(1)}"${Math.abs(v - st.feverAt) < 0.01 ? " selected" : ""}>${v.toFixed(1)} °C</option>`).join("")}</select></label>` +
     `<h3 class="sh3">Display</h3><label class="tog"><span><b>12-hour clock</b><small>For example, 10:00am</small></span><input type="checkbox" id="s-h12"${st.h12 ? " checked" : ""}></label>` +
     `<div class="fld"><span>Theme</span><div class="seg">${[["auto", "Match phone"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${st.theme === v}">${l}</button>`).join("")}</div></div>` +
     `<h3 class="sh3">Your data</h3><p class="note">Your medicines and log stay on this phone. The reminder service only keeps the minutes at which to wake it.</p>` +
     `<div class="stack"><button class="btn soft wide" data-export>Save a backup file</button><button class="btn soft wide" data-copy>Copy backup text</button><label class="btn soft wide" for="imp">Restore from a backup file</label><input type="file" id="imp" accept=".json,application/json" hidden></div>`);
 }
-function backup() { return JSON.stringify({ app: "bishMED", saved: new Date().toString(), meds: S.meds, log: S.log, fx: S.fx, set: S.set }, null, 1); }
+function backup() { return JSON.stringify({ app: "bishMED", saved: new Date().toString(), meds: S.meds, log: S.log, fx: S.fx, temps: S.temps, set: S.set }, null, 1); }
 function enablePush() {
   const out = $("r-status");
   if (out) { out.textContent = "Setting up reminders…"; out.classList.remove("err"); }
@@ -699,26 +729,95 @@ function renderEffects() {
   const t = now(), week = S.fx.filter(f => f.at > t - 7 * DAY).length;
   $("fx-hero").innerHTML = `<h2>How are you feeling?</h2><p>${S.fx.length ? (week ? week + " logged in the last 7 days. Tap one to log it again." : "Nothing logged in the last 7 days.") : "Tap anything you notice. bishMED records how long after a dose it started."}</p>` +
     `<div class="chips">${fxChips().map(w => `<button data-fxnew="${esc(w)}">${esc(w)}</button>`).join("")}</div><button class="btn wide" data-fxnew="">${ic("plus")}Log something else</button>`;
+  renderTemp();
   $("fx-more").hidden = !S.fx.length;
+  $("lg-more").hidden = !S.fx.length && !S.temps.length;
+  renderLog();
   if (!S.fx.length) return;
   const days = [...Array(14)].map((_, i) => BM.addDays(BM.day0(t), i - 13));
   const worst = d => S.fx.filter(f => sameDay(f.at, d)).reduce((m, f) => Math.max(m, f.sev), 0);
   $("fx-strip").innerHTML = days.map((d, i) => { const w = worst(d); return `<i class="${w ? "s" + w : ""}${i === 13 ? " now" : ""}" title="${fmt(d, { weekday: "short", day: "numeric", month: "short" })}${w ? ", worst " + SEV[w].toLowerCase() : ", none"}"></i>`; }).join("");
   $("fx-strip").setAttribute("aria-label", "Last 14 days: side effects on " + days.filter(d => worst(d)).length + " days");
   $("fx-from").textContent = fmt(days[0], { day: "numeric", month: "short" });
-  $("fx-14").textContent = days.filter(d => worst(d)).length + " of 14 days";
+  $("fx-14").textContent = "On " + days.filter(d => worst(d)).length + " of the last 14 days";
   const groups = fxGroups(t - 30 * DAY), max = groups.length ? groups[0].n : 1;
   $("fx-pat").innerHTML = groups.length ? groups.map(g => `<div class="pr"><div class="pt"><b>${esc(g.what)}</b><span>${g.n} ${g.n === 1 ? "time" : "times"}</span></div>` +
     `<div class="bar" style="width:${Math.max(10, g.n / max * 100)}%">${g.sev.map((k, i) => k ? `<i class="s${i + 1}" style="flex:${k}"></i>` : "").join("")}</div>` +
     `<small>${esc([g.sev.map((k, i) => k ? k + " " + SEV[i + 1].toLowerCase() : "").filter(Boolean).join(", "), g.usual].filter(Boolean).join(" · "))}</small></div>`).join("")
     : `<p class="pr"><small>Nothing in the last 30 days.</small></p>`;
+}
+function renderLog() { // side effects and temperatures together, newest first, by day
   let html = "", last = "";
-  S.fx.slice().sort((a, b) => b.at - a.at).slice(0, 60).forEach(f => {
-    const k = BM.dkey(f.at);
-    if (k !== last) { html += `<li class="fxday">${esc(dayName(f.at) === "Today" || dayName(f.at) === "Yesterday" ? dayName(f.at) : fmt(f.at, { weekday: "long", day: "numeric", month: "long" }))}</li>`; last = k; }
-    html += `<li><button class="dose" data-fx="${esc(f.id)}"><span class="dt">${T(f.at)}</span><span class="dm"><b>${esc(f.what)}</b><small>${esc(afterText(f))}${f.note ? " · " + esc(f.note) : ""}</small></span><span class="st s-sev${f.sev}">${SEV[f.sev]}</span></button></li>`;
+  [...S.fx.map(f => ({ f, at: f.at })), ...S.temps.map(r => ({ r, at: r.at }))].sort((a, b) => b.at - a.at).slice(0, 80).forEach(({ f, r, at }) => {
+    const k = BM.dkey(at);
+    if (k !== last) { html += `<li class="fxday">${esc(dayName(at) === "Today" || dayName(at) === "Yesterday" ? dayName(at) : fmt(at, { weekday: "long", day: "numeric", month: "long" }))}</li>`; last = k; }
+    html += f ? `<li><button class="dose" data-fx="${esc(f.id)}"><span class="dt">${T(f.at)}</span><span class="dm"><b>${esc(f.what)}</b><small>${esc(afterText(f))}${f.note ? " · " + esc(f.note) : ""}</small></span><span class="st s-sev${f.sev}">${SEV[f.sev]}</span></button></li>`
+      : `<li><button class="dose" data-tp="${esc(r.id)}"><span class="dt">${T(r.at)}</span><span class="dm"><b>${ic("temp")}${deg(r.c)}</b><small>${r.note ? esc(r.note) : "Temperature"}</small></span><span class="st ${hot(r) ? "s-sev3" : ""}">${hot(r) ? "High" : ""}</span></button></li>`;
   });
   $("fx-list").innerHTML = html;
+}
+
+/* ---------- Temperature ----------
+   Each reading: { id, at, c (degrees Celsius, 1 decimal), note }. "High" means at or above the limit set in Settings. */
+const deg = c => (+c).toFixed(1) + "\u00a0°C";
+const hot = r => r.c >= S.set.feverAt;
+const lastTemp = () => S.temps.slice().sort((a, b) => b.at - a.at)[0];
+function renderTemp() {
+  const t = now(), r = lastTemp(), lim = S.set.feverAt.toFixed(1) + "°", el = $("tp-card");
+  el.className = "tcard" + (r && hot(r) ? " hot" : "");
+  const nToday = S.temps.filter(x => sameDay(x.at, t)).length;
+  el.innerHTML = r
+    ? `<div class="top"><span>Temperature</span><span class="tag">${hot(r) ? "High" : "Below " + lim}</span></div><div class="big">${(+r.c).toFixed(1)}<small>°C</small></div>` +
+      `<p>${esc(dayName(r.at))} at ${T(r.at)}${nToday > 1 ? " · " + nToday + " readings today" : ""}</p>`
+    : `<div class="top"><span>Temperature</span></div><div class="big none">No readings yet</div><p>Log it whenever you take it, with a note if you like.</p>`;
+  el.innerHTML += `<button class="btn wide" data-tpnew>${ic("temp")}Log temperature</button>`;
+  const recent = S.temps.filter(x => x.at > t - 14 * DAY);
+  $("tp-more").hidden = !recent.length;
+  $("tp-14").textContent = recent.length ? recent.length + (recent.length === 1 ? " reading" : " readings") + " in 14 days" : "";
+  requestAnimationFrame(drawTemp);
+}
+function drawTemp() { // a line of the last 14 days of readings, with the High limit dashed
+  const svg = $("tp-chart"), w = svg.clientWidth; if (!w || $("tp-more").hidden) return;
+  const t = now(), from = t - 14 * DAY, pts = S.temps.filter(x => x.at > from).sort((a, b) => a.at - b.at), lim = S.set.feverAt;
+  const vals = pts.map(p => +p.c), lo = Math.floor(Math.min(36, ...vals) - 0.2), hi = Math.max(lim + 0.6, Math.max(...vals) + 0.4);
+  const H = 180, L = 30, R = 10, Tp = 12, B = 26, x = at => L + (at - from) / (t - from) * (w - L - R), y = c => Tp + (hi - c) / (hi - lo) * (H - Tp - B);
+  let g = "";
+  for (let c = Math.ceil(lo); c <= hi; c++) g += `<line x1="${L}" x2="${w - R}" y1="${y(c)}" y2="${y(c)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(c) + 4}" text-anchor="end">${c}°</text>`;
+  g += `<line x1="${L}" x2="${w - R}" y1="${y(lim)}" y2="${y(lim)}" stroke="var(--pink)" stroke-width="2" stroke-dasharray="6 5"/><text x="${L + 6}" y="${y(lim) - 7}" style="fill:var(--pinkt);font-weight:650">High from ${lim.toFixed(1)}°</text>`;
+  [[from, fmt(from, { day: "numeric", month: "short" })], [from + 7 * DAY, fmt(from + 7 * DAY, { day: "numeric", month: "short" })], [t, "Today"]].forEach(([at, s], i) => { g += `<text x="${x(at)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][i]}">${s}</text>`; });
+  if (pts.length > 1) g += `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p => x(p.at) + "," + y(p.c)).join(" ")}"/>`;
+  pts.forEach(p => { g += `<circle cx="${x(p.at)}" cy="${y(p.c)}" r="5" fill="${hot(p) ? "var(--pink)" : "var(--teal)"}" stroke="var(--card)" stroke-width="2"/>`; });
+  const e = pts[pts.length - 1];
+  g += `<text x="${Math.min(x(e.at), w - R)}" y="${y(e.c) - 12}" text-anchor="${x(e.at) > w - 60 ? "end" : "middle"}" style="fill:var(--ink);font-weight:700">${(+e.c).toFixed(1)}°</text>`;
+  svg.setAttribute("viewBox", `0 0 ${w} ${H}`); svg.innerHTML = g;
+  svg.setAttribute("aria-label", "Temperature over the last 14 days: " + pts.length + " readings, highest " + Math.max(...vals).toFixed(1) + " °C");
+}
+const tro = new ResizeObserver(drawTemp); tro.observe($("tp-chart"));
+let tpDraft = null;
+function tpSheet(id) {
+  const r = id ? S.temps.find(x => x.id === id) : null, prev = lastTemp();
+  tpDraft = r ? { ...r } : { c: "", at: now(), note: "" };
+  openSheet(head(r ? "Edit temperature" : "Log temperature") +
+    `<div class="tin"><button class="iconbtn" data-tstep="-1" aria-label="Lower by 0.1">−</button><label><input type="text" inputmode="decimal" id="tp-val" value="${r ? (+r.c).toFixed(1) : ""}" placeholder="${prev ? (+prev.c).toFixed(1) : "36.8"}" autocomplete="off" aria-label="Temperature in degrees Celsius" data-focus><span>°C</span></label><button class="iconbtn" data-tstep="1" aria-label="Raise by 0.1">+</button></div>` +
+    `<p class="note" id="tp-hot"${r && hot(r) ? "" : " hidden"}>That's at or above ${S.set.feverAt.toFixed(1)} °C. If you've been told what to do about a high temperature, follow that advice. Otherwise call NHS 111, or 999 in an emergency.</p>` +
+    `<label class="fld"><span>When</span><input type="datetime-local" id="tp-at" value="${dtl(tpDraft.at)}" max="${dtl(now())}"></label>` +
+    `<label class="fld"><span>Notes (optional)</span><textarea id="tp-note" placeholder="For example, felt shivery">${esc(tpDraft.note)}</textarea></label>` +
+    `<p class="note err" id="tp-err" hidden></p><div class="stack"><button class="btn main wide" data-savetp="${r ? esc(r.id) : ""}">Save</button>${r ? `<button class="btn danger wide" data-deltp="${esc(r.id)}">Delete</button>` : ""}</div>`);
+}
+const tpVal = () => { const v = parseFloat(($("tp-val").value || "").replace(",", ".")); return isNaN(v) ? null : Math.round(v * 10) / 10; };
+function tpCheck() { const v = tpVal(); $("tp-hot").hidden = !(v !== null && v >= S.set.feverAt && v <= 45); }
+function saveTp(id) {
+  const c = tpVal(), at = fromDtl($("tp-at").value), err = $("tp-err");
+  const no = msg => { err.textContent = msg; err.hidden = false; };
+  if (c === null) return no("Enter your temperature, for example 37.2.");
+  if (c >= 86 && c <= 113) return no("That looks like Fahrenheit. Enter it in °C, for example 37.2.");
+  if (c < 30 || c > 45) return no("Enter a temperature in °C between 30 and 45.");
+  if (!at) return no("Add when you took it.");
+  if (at > now() + MIN) return no("That time hasn't happened yet.");
+  const rec = { id: id || "tp" + now().toString(36) + Math.random().toString(36).slice(2, 5), at, c, note: $("tp-note").value.trim() };
+  const before = S.temps.slice();
+  S.temps = id ? S.temps.map(x => x.id === id ? rec : x) : [...S.temps, rec];
+  closeSheet(); changed((id ? "Updated " : "Logged ") + deg(c) + (hot(rec) ? ", high" : ""), () => { S.temps = before; changed(); });
 }
 let fxDraft = null;
 const dtl = ms => { const d = new Date(ms); return BM.dkey(d) + "T" + BM.pad(d.getHours()) + ":" + BM.pad(d.getMinutes()); };
@@ -750,12 +849,19 @@ function saveFx(id) {
 }
 function fxSummary() {
   const t = now(), from = t - 30 * DAY, list = S.fx.filter(f => f.at >= from).sort((a, b) => a.at - b.at);
-  const lines = ["Side effects logged in bishMED, " + fmt(from, { day: "numeric", month: "short" }) + " to " + fmt(t, { day: "numeric", month: "short", year: "numeric" }), ""];
+  const temps = S.temps.filter(r => r.at >= from).sort((a, b) => a.at - b.at);
+  const lines = ["Side effects and temperature logged in bishMED, " + fmt(from, { day: "numeric", month: "short" }) + " to " + fmt(t, { day: "numeric", month: "short", year: "numeric" }), ""];
   const meds = S.meds.filter(live);
   if (meds.length) lines.push("Medicines: " + meds.map(m => m.name + (m.dose ? " (" + m.dose + ")" : "") + " at " + m.times.join(", ")).join("; "), "");
   fxGroups(from).forEach(g => lines.push(g.what + ": " + g.n + (g.n === 1 ? " time" : " times") + " (" + g.sev.map((k, i) => k ? k + " " + SEV[i + 1].toLowerCase() : "").filter(Boolean).join(", ") + ")" + (g.usual ? ", " + g.usual : "")));
+  if (temps.length) {
+    const top = temps.reduce((a, b) => b.c > a.c ? b : a), low = temps.reduce((a, b) => b.c < a.c ? b : a), n = temps.filter(hot).length;
+    lines.push("Temperature: " + temps.length + (temps.length === 1 ? " reading" : " readings") + ", highest " + deg(top.c) + " (" + fmt(top.at, { weekday: "short", day: "numeric", month: "short" }) + " " + T(top.at) + "), lowest " + deg(low.c) + (n ? ", " + n + " at or above " + S.set.feverAt.toFixed(1) + " °C" : ""));
+  }
   lines.push("", "Each entry:");
-  list.forEach(f => lines.push(fmt(f.at, { weekday: "short", day: "numeric", month: "short" }) + " " + T(f.at) + " · " + f.what + " · " + SEV[f.sev] + " · " + afterText(f) + (f.note ? " · " + f.note : "")));
+  [...list.map(f => ({ at: f.at, s: f.what + " · " + SEV[f.sev] + " · " + afterText(f) + (f.note ? " · " + f.note : "") })),
+   ...temps.map(r => ({ at: r.at, s: "Temperature " + deg(r.c) + (hot(r) ? " · High" : "") + (r.note ? " · " + r.note : "") }))]
+    .sort((a, b) => a.at - b.at).forEach(e => lines.push(fmt(e.at, { weekday: "short", day: "numeric", month: "short" }) + " " + T(e.at) + " · " + e.s));
   return lines.join("\n");
 }
 
@@ -809,7 +915,15 @@ document.addEventListener("click", e => {
     if (b.dataset.sure) { const before = S.fx.slice(); S.fx = S.fx.filter(x => x.id !== D.delfx); closeSheet(); changed("Deleted the entry", () => { S.fx = before; changed(); }); }
     else { b.dataset.sure = 1; b.textContent = "Tap again to delete"; }
   }
-  else if ("fxshare" in D) { const text = fxSummary(); (navigator.share ? navigator.share({ title: "Side effects", text }) : Promise.reject()).catch(e => { if (e && e.name === "AbortError") return; return navigator.clipboard.writeText(text).then(() => toast("Summary copied. Paste it into a message or email."), () => toast("Couldn't share or copy from here.")); }); }
+  else if ("tpnew" in D) tpSheet(null);
+  else if (D.tp) tpSheet(D.tp);
+  else if (D.tstep) { const v = tpVal() ?? parseFloat($("tp-val").placeholder); $("tp-val").value = (Math.round((v + D.tstep / 10) * 10) / 10).toFixed(1); tpCheck(); }
+  else if ("savetp" in D) saveTp(D.savetp);
+  else if (D.deltp) {
+    if (b.dataset.sure) { const before = S.temps.slice(); S.temps = S.temps.filter(x => x.id !== D.deltp); closeSheet(); changed("Deleted the reading", () => { S.temps = before; changed(); }); }
+    else { b.dataset.sure = 1; b.textContent = "Tap again to delete"; }
+  }
+  else if ("fxshare" in D) { const text = fxSummary(); (navigator.share ? navigator.share({ title: "Side effects and temperature", text }) : Promise.reject()).catch(e => { if (e && e.name === "AbortError") return; return navigator.clipboard.writeText(text).then(() => toast("Summary copied. Paste it into a message or email."), () => toast("Couldn't share or copy from here.")); }); }
   else if ("push" in D) enablePush();
   else if ("test" in D) { S.test = now() + MIN; persist().then(sync).then(() => toast("A test reminder is on its way, in a minute or two")); }
   else if (D.themeSet) { S.set.theme = D.themeSet; persist(); theme(); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); }
@@ -818,16 +932,18 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("input", e => {
   if (e.target.id === "fx-at" && fxDraft) { fxDraft.at = fromDtl(e.target.value) || fxDraft.at; $("fx-after").textContent = afterText(fxDraft); }
+  if (e.target.id === "tp-val") tpCheck();
   if (e.target.id === "fx-what") $("sheet").querySelectorAll("[data-fxwhat]").forEach(x => x.setAttribute("aria-pressed", x.dataset.fxwhat === e.target.value.trim()));
 });
 document.addEventListener("change", e => {
   const t = e.target, k = { "s-remind": "remind", "s-fast": "fast", "s-eat": "eat", "s-h12": "h12" }[t.id];
   if (k) { S.set[k] = t.checked; changed(); }
   else if (t.id === "s-follow") { S.set.follow = +t.value; changed(); }
+  else if (t.id === "s-fever") { S.set.feverAt = +t.value; changed(); }
   else if (t.id === "imp" && t.files[0]) t.files[0].text().then(txt => {
     const d = JSON.parse(txt); if (!d || !Array.isArray(d.meds) || typeof d.log !== "object") throw new Error();
-    const prev = { meds: S.meds, log: S.log, fx: S.fx, set: S.set };
-    Object.assign(S, { meds: d.meds, log: d.log, fx: Array.isArray(d.fx) ? d.fx : [], set: Object.assign(BM.fresh().set, d.set) }); closeSheet(); theme();
+    const prev = { meds: S.meds, log: S.log, fx: S.fx, temps: S.temps, set: S.set };
+    Object.assign(S, { meds: d.meds, log: d.log, fx: Array.isArray(d.fx) ? d.fx : [], temps: Array.isArray(d.temps) ? d.temps : [], set: Object.assign(BM.fresh().set, d.set) }); closeSheet(); theme();
     changed("Restored " + d.meds.filter(shown).length + " medicines and their history", () => { Object.assign(S, prev); theme(); changed(); });
   }).catch(() => toast("That file isn't a bishMED backup."));
 });
