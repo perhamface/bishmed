@@ -15,7 +15,7 @@
   function atTime(d, hm) { var p = hm.split(":").map(Number); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), p[0], p[1]).getTime(); }
 
   function fresh() {
-    return { v: 1, meds: [], log: {}, fx: [], temps: [], snooze: {}, shown: {},
+    return { v: 1, meds: [], log: {}, fx: [], temps: [], prn: [], taken: [], snooze: {}, shown: {},
       set: { remind: true, fast: true, eat: true, follow: 30, h12: false, theme: "auto", feverAt: 38 },
       push: { endpoint: "", sent: {} } };
   }

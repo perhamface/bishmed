@@ -7,6 +7,7 @@ Open it at https://perhamface.github.io/bishmed/ and add it to your Home screen 
 ## What it does
 
 - **Today:** the next dose in large type with a Took it button, whether you can eat now and until when, a 24-hour ribbon of no-food windows, today's doses, and your streak.
+- **As needed:** painkillers and other medicines you take now and then. Log one from Today in a tap, see when you last took it and how many in the last 24 hours, and set your own gap and daily maximum from the packet or your pharmacist.
 - **Plan:** the next 7 days, each dose with its no-food window.
 - **Effects:** log side effects with how bad they were, when they started and notes. Each entry shows how long after a dose it started, with 14-day and 30-day patterns. Log your temperature with notes too, with a 14-day chart and a High limit you set in Settings. One summary of both can be shared.
 - **History:** a month calendar of what was taken, with each day's doses. Past doses can be logged or corrected.

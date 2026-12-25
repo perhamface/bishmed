@@ -167,6 +167,25 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 </style>
   <div class="sech"><h2>Today</h2><span id="t-count"></span></div>
   <ul class="doses" id="t-list"></ul>
+<style>
+.mini { min-height:44px; padding:0 16px; border-radius:99px; border:0; background:var(--card); font-weight:650; font-size:15px; display:inline-flex; align-items:center; gap:6px; }
+.mini .ic { width:18px; height:18px; }
+.sech .mini { align-self:center; }
+.prns { display:grid; gap:8px; }
+.prn { background:var(--card); border-radius:24px; padding:12px 12px 14px 14px; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; align-items:center; }
+.prn .pn-h { border:0; background:none; padding:0; text-align:left; display:grid; grid-template-columns:48px minmax(0,1fr); gap:12px; align-items:center; }
+.prn .pn-i { grid-column:1 / -1; border:0; background:none; text-align:left; padding:0 0 0 60px; }
+.prn .sw { width:48px; height:48px; border-radius:16px; } .prn .sw .ic { width:22px; height:22px; }
+.prn b { display:block; font-size:17px; font-weight:650; }
+.prn small { display:block; color:var(--soft); font-size:14px; }
+.prn small.lim, .med small.lim { color:var(--pinkt); font-weight:650; }
+.prn .btn { height:44px; padding:0 16px; font-size:15px; }
+#prn-today { margin-top:8px; }
+.s-prn { background:var(--card2); color:var(--ink); }
+</style>
+  <div class="sech"><h2>As needed</h2><button class="mini" data-prnlog=""><svg class="ic"><use href="#i-plus"/></svg>Log one</button></div>
+  <div class="prns" id="prn-list"></div>
+  <ul class="doses" id="prn-today"></ul>
   <div class="tiles" id="tiles"></div>
 </section>
 
@@ -304,6 +323,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
   <p class="lede">Times, days and no-food windows for each one.</p>
   <div class="meds" id="m-list"></div>
   <button class="btn main wide" id="b-add" style="margin-top:14px"><svg class="ic"><use href="#i-plus"/></svg>Add a medicine</button>
+  <button class="btn soft wide" data-prnmed="" style="margin-top:10px"><svg class="ic"><use href="#i-plus"/></svg>Add an as-needed medicine</button>
 </section>
 </main>
 
@@ -498,6 +518,7 @@ function renderToday() {
   $("date").textContent = fmt(t, { weekday: "long", day: "numeric", month: "long" });
   renderHero(); renderFood();
   $("t-count").textContent = list.length ? taken + " of " + list.length + " taken" : "";
+  renderPrn();
   $("t-list").innerHTML = list.length ? list.map(o => row(o, t)).join("") : `<li><p class="empty">Nothing scheduled today.</p></li>`;
   // streak: days in a row with every dose taken (today counts once it is complete)
   const first = earliest(); let streak = list.length && taken === list.length ? 1 : 0;
@@ -555,7 +576,8 @@ function renderHistory() {
   const pd = BM.fromKey(picked), ds = BM.doses(S, pd);
   $("h-dayt").textContent = dayName(pd.getTime()) === "Today" ? "Today" : fmt(pd, { weekday: "long", day: "numeric", month: "long" });
   $("h-dayc").textContent = ds.length ? ds.filter(o => o.log && o.log.s === "taken").length + " of " + ds.length + " taken" : "";
-  $("h-list").innerHTML = ds.length ? ds.map(o => row(o, t)).join("") : `<li><p class="empty">Nothing was scheduled.</p></li>`;
+  const extra = prnRows(e => BM.dkey(e.at) === picked);
+  $("h-list").innerHTML = (ds.length ? ds.map(o => row(o, t)).join("") : extra ? "" : `<li><p class="empty">Nothing was scheduled.</p></li>`) + extra;
 }
 
 /* ---------- Meds ---------- */
@@ -564,7 +586,8 @@ function medCard(m) {
 }
 function renderMeds() {
   const on = S.meds.filter(live), off = S.meds.filter(m => shown(m) && !live(m));
-  $("m-list").innerHTML = (on.length ? on.map(medCard).join("") : `<p class="empty">No medicines yet.</p>`) + (off.length ? `<p class="grp">Stopped</p>` + off.map(medCard).join("") : "");
+  const prn = prnLive();
+  $("m-list").innerHTML = (on.length ? on.map(medCard).join("") : `<p class="empty">No medicines yet.</p>`) + (prn.length ? `<p class="grp">As needed</p>` + prn.map(prnCard).join("") : "") + (off.length ? `<p class="grp">Stopped</p>` + off.map(medCard).join("") : "");
 }
 
 /* ---------- views ---------- */
@@ -687,7 +710,7 @@ function settingsSheet() {
     `<h3 class="sh3">Your data</h3><p class="note">Your medicines and log stay on this phone. The reminder service only keeps the minutes at which to wake it.</p>` +
     `<div class="stack"><button class="btn soft wide" data-export>Save a backup file</button><button class="btn soft wide" data-copy>Copy backup text</button><label class="btn soft wide" for="imp">Restore from a backup file</label><input type="file" id="imp" accept=".json,application/json" hidden></div>`);
 }
-function backup() { return JSON.stringify({ app: "bishMED", saved: new Date().toString(), meds: S.meds, log: S.log, fx: S.fx, temps: S.temps, set: S.set }, null, 1); }
+function backup() { return JSON.stringify({ app: "bishMED", saved: new Date().toString(), meds: S.meds, log: S.log, fx: S.fx, temps: S.temps, prn: S.prn, taken: S.taken, set: S.set }, null, 1); }
 function enablePush() {
   const out = $("r-status");
   if (out) { out.textContent = "Setting up reminders…"; out.classList.remove("err"); }
@@ -702,6 +725,118 @@ function enablePush() {
 }
 function b64bytes(s) { const b = atob(s.replace(/-/g, "+").replace(/_/g, "/")), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; }
 
+/* ---------- As needed ----------
+   S.prn: medicines taken now and then: { id, name, dose (usual), color, gap (hours between doses, 0 = not set),
+   max (doses in 24 hours, 0 = not set), notes, deleted }. S.taken: each dose of one: { id, med, at, dose, note }.
+   The gap and maximum are the person's own numbers, from the packet or their pharmacist; bishMED only counts against them. */
+const PRNDEF = ["Paracetamol", "Ibuprofen"];
+const prnById = id => S.prn.find(m => m.id === id);
+const prnLive = () => S.prn.filter(m => !m.deleted);
+const prnEntries = id => S.taken.filter(e => e.med === id).sort((a, b) => b.at - a.at);
+const whenT = ms => (sameDay(ms, now()) ? "" : dayName(ms).replace(/^(Tomorrow|Yesterday)$/, w => w.toLowerCase()) + " ") + T(ms);
+const hasPara = n => /paracetamol|co-codamol|acetaminophen/i.test(n || "");
+function prnState(m, at, skip) { // the doses before a moment: the last one, how many in 24 hours, and when the limits ease
+  const list = prnEntries(m.id).filter(e => e.at <= at && e.id !== skip), in24 = list.filter(e => e.at > at - DAY);
+  return { last: list[0] || null, n24: in24.length, gapEnd: m.gap && list[0] ? list[0].at + m.gap * HOUR : 0, maxEnd: m.max && in24.length >= m.max ? in24[m.max - 1].at + DAY : 0 };
+}
+function prnWarn(m, at, skip) {
+  const s = prnState(m, at, skip), w = [];
+  if (m.gap && s.last && at - s.last.at < m.gap * HOUR) w.push("That's " + gapText(at - s.last.at) + " after the last one, inside your " + m.gap + " h gap.");
+  if (m.max && s.n24 + 1 > m.max) w.push("That makes " + (s.n24 + 1) + " in 24 hours, over your limit of " + m.max + ".");
+  return w.join(" ");
+}
+function prnRows(test) {
+  return S.taken.filter(test).sort((a, b) => b.at - a.at).map(e => { const m = prnById(e.med); return m ? `<li><button class="dose ${cls(m)}" data-prnentry="${esc(e.id)}"><span class="dt">${T(e.at)}</span><span class="dm"><b><i class="dot"></i>${esc(m.name)}</b>${e.dose || e.note ? `<small>${esc([e.dose, e.note].filter(Boolean).join(" · "))}</small>` : ""}</span><span class="st s-prn">As needed</span></button></li>` : ""; }).join("");
+}
+function renderPrn() {
+  const t = now(), latest = m => (prnEntries(m.id)[0] || { at: 0 }).at, list = prnLive().sort((a, b) => latest(b) - latest(a));
+  $("prn-list").innerHTML = list.length ? list.map(m => {
+    const s = prnState(m, t), lim = s.maxEnd > t ? "Your limit of " + m.max + " in 24 h is reached until " + whenT(s.maxEnd) : s.gapEnd > t ? "Your " + m.gap + " h gap ends " + whenT(s.gapEnd) : "";
+    return `<div class="prn ${cls(m)}"><button class="pn-h" data-prnlog="${esc(m.id)}"><span class="sw">${ic("pill")}</span><span><b>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ""}</span></button>` +
+      `<button class="btn main" data-prnnow="${esc(m.id)}">${ic("check")}Took one</button>` +
+      `<button class="pn-i" data-prnlog="${esc(m.id)}"><small>${s.last ? "Last taken " + esc(whenT(s.last.at)) + " · " + s.n24 + " in the last 24 h" : "Not taken yet"}</small>${lim ? `<small class="lim">${esc(lim)}</small>` : ""}</button></div>`;
+  }).join("") : `<p class="empty">Painkillers and other medicines you take now and then. Log one when you take it, and bishMED keeps count.</p>`;
+  $("prn-today").innerHTML = prnRows(e => sameDay(e.at, t));
+}
+function prnNow(id) {
+  const m = prnById(id), at = now(), w = prnWarn(m, at), before = S.taken.slice();
+  S.taken = [...S.taken, { id: "pn" + at.toString(36) + Math.random().toString(36).slice(2, 5), med: id, at, dose: m.dose, note: "" }];
+  changed("Logged " + m.name + " at " + T(at) + (w ? ". " + w : ""), () => { S.taken = before; changed(); });
+}
+let prnDraft = null;
+function prnLogSheet(medId, entryId) {
+  const e = entryId ? S.taken.find(x => x.id === entryId) : null, m = e ? prnById(e.med) : medId ? prnById(medId) : null;
+  prnDraft = { entry: e ? e.id : "", med: e ? e.med : "" };
+  const names = [...new Set([...prnLive().map(x => x.name), ...PRNDEF])];
+  openSheet(head(e ? esc(m.name) : "Log an as-needed medicine", e ? "As needed" : "") +
+    (e ? "" : `<fieldset class="fs"><legend>What did you take?</legend><div class="chips ink">${names.map(n => `<button data-prnname="${esc(n)}" aria-pressed="${!!m && m.name === n}">${esc(n)}</button>`).join("")}</div></fieldset>` +
+      `<label class="fld"><span>Or type it</span><input type="text" id="pl-name" value="${m ? esc(m.name) : ""}" placeholder="For example, Antihistamine" autocomplete="off"></label>`) +
+    `<label class="fld"><span>Dose (optional)</span><input type="text" id="pl-dose" value="${esc(e ? e.dose : m ? m.dose : "")}" placeholder="For example, 2 × 500 mg" autocomplete="off"></label>` +
+    `<label class="fld"><span>When</span><input type="datetime-local" id="pl-at" value="${dtl(e ? e.at : now())}" max="${dtl(now())}"></label>` +
+    `<p class="fxafter" id="pl-info"></p><p class="note err" id="pl-warn" hidden></p>` +
+    `<label class="fld"><span>Notes (optional)</span><textarea id="pl-note" placeholder="For example, for a headache">${esc(e ? e.note : "")}</textarea></label>` +
+    `<p class="note err" id="pl-err" hidden></p><div class="stack"><button class="btn main wide" data-saveprn>Save</button>${e ? `<button class="btn danger wide" data-delprn="${esc(e.id)}">Delete</button>` : ""}</div>`);
+  plCheck();
+}
+function plMed() {
+  if (prnDraft.med) return prnById(prnDraft.med);
+  const n = ($("pl-name").value || "").trim().toLowerCase();
+  return prnLive().find(x => x.name.toLowerCase() === n) || null;
+}
+function plCheck() {
+  const m = plMed(), at = fromDtl($("pl-at").value) || now(), name = m ? m.name : ($("pl-name") || {}).value, info = [];
+  if (m) { const s = prnState(m, at, prnDraft.entry); info.push(s.last ? "Before this: last taken " + whenT(s.last.at) + ", " + s.n24 + " in the 24 h before" : "The first one logged"); }
+  if (hasPara(name)) info.push("Many cold and flu remedies also contain paracetamol.");
+  $("pl-info").textContent = info.join(". ").replace(/\.\./g, ".");
+  const w = m ? prnWarn(m, at, prnDraft.entry) : "";
+  $("pl-warn").textContent = w ? w + " These are the limits you set for it." : ""; $("pl-warn").hidden = !w;
+}
+function savePrn() {
+  const err = $("pl-err"), no = msg => { err.textContent = msg; err.hidden = false; };
+  const at = fromDtl($("pl-at").value), dose = $("pl-dose").value.trim(), note = $("pl-note").value.trim();
+  if (!at) return no("Add when you took it.");
+  if (at > now() + MIN) return no("That time hasn't happened yet.");
+  const before = { prn: S.prn.slice(), taken: S.taken.slice() };
+  let m = plMed();
+  if (!m) {
+    const name = ($("pl-name") ? $("pl-name").value : "").trim();
+    if (!name) return no("Choose or type what you took.");
+    m = { id: uid(), name, dose, color: BM.COLORS[(S.prn.length + 3) % 6], gap: 0, max: 0, notes: "" };
+    S.prn = [...S.prn, m];
+  }
+  const w = prnWarn(m, at, prnDraft.entry), rec = { id: prnDraft.entry || "pn" + now().toString(36) + Math.random().toString(36).slice(2, 5), med: m.id, at, dose, note };
+  S.taken = prnDraft.entry ? S.taken.map(x => x.id === rec.id ? rec : x) : [...S.taken, rec];
+  closeSheet(); changed((prnDraft.entry ? "Updated " : "Logged ") + m.name + " at " + T(at) + (w ? ". " + w : ""), () => { S.prn = before.prn; S.taken = before.taken; changed(); });
+}
+function prnCard(m) {
+  const n = S.taken.filter(e => e.med === m.id && e.at > now() - 30 * DAY).length;
+  const lim = [m.gap ? "At least " + m.gap + " h apart" : "", m.max ? "Up to " + m.max + " in 24 h" : ""].filter(Boolean).join(" · ");
+  return `<button class="med ${cls(m)}" data-prnmed="${esc(m.id)}"><span class="sw">${ic("pill")}</span><span><b>${esc(m.name)}</b>${m.dose ? `<small>${esc(m.dose)}</small>` : ""}<small>${esc(lim || "No limits set")}</small><small>${n ? n + " taken in the last 30 days" : "None in the last 30 days"}</small></span>${ic("right")}</button>`;
+}
+let prnMedDraft = null;
+function prnMedSheet(id) {
+  const m = id ? prnById(id) : null, d = prnMedDraft = m ? { ...m } : { name: "", dose: "", color: BM.COLORS[(S.prn.length + 3) % 6], gap: 0, max: 0, notes: "" };
+  const opt = (vals, v, word) => vals.map(x => `<option value="${x}"${x === v ? " selected" : ""}>${x ? word(x) : "Not set"}</option>`).join("");
+  openSheet(head(m ? "Edit " + esc(m.name) : "Add an as-needed medicine", "For painkillers and other medicines you take now and then") +
+    `<label class="fld"><span>Name</span><input type="text" id="pm-name" value="${esc(d.name)}" placeholder="For example, Ibuprofen" autocomplete="off" data-focus></label>` +
+    `<p class="fxafter" id="pm-para"${hasPara(d.name) ? "" : " hidden"}>Many cold and flu remedies also contain paracetamol.</p>` +
+    `<label class="fld"><span>Usual dose (optional)</span><input type="text" id="pm-dose" value="${esc(d.dose)}" placeholder="For example, 400 mg" autocomplete="off"></label>` +
+    `<div class="row2" style="grid-template-columns:1fr 1fr"><label class="fld"><span>Hours between doses</span><select id="pm-gap">${opt([0, 1, 2, 3, 4, 5, 6, 8, 12, 24], d.gap, x => x + " h")}</select></label>` +
+    `<label class="fld"><span>Most in 24 hours</span><select id="pm-max">${opt([0, 1, 2, 3, 4, 5, 6, 8, 10], d.max, x => String(x))}</select></label></div>` +
+    `<p class="note">Use the numbers on the packet or from your pharmacist. bishMED counts your doses against them and tells you when one is outside them.</p>` +
+    `<fieldset class="fs"><legend>Colour</legend><div class="sws">${BM.COLORS.map(c => `<button class="c-${c}" data-pcolor="${c}" aria-pressed="${d.color === c}" aria-label="${c}"></button>`).join("")}</div></fieldset>` +
+    `<label class="fld"><span>Notes (optional)</span><textarea id="pm-notes" placeholder="Anything to remember about it">${esc(d.notes)}</textarea></label>` +
+    `<p class="note err" id="pm-err" hidden></p><div class="stack"><button class="btn main wide" data-saveprnmed="${m ? esc(m.id) : ""}">Save</button>${m ? `<button class="btn danger wide" data-delprnmed="${esc(m.id)}">Delete</button>` : ""}</div>`);
+}
+function savePrnMed(id) {
+  const name = $("pm-name").value.trim(), err = $("pm-err"), no = msg => { err.textContent = msg; err.hidden = false; };
+  if (!name) return no("Give it a name.");
+  if (prnLive().some(x => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) return no("You already have " + name + ".");
+  const f = { name, dose: $("pm-dose").value.trim(), color: prnMedDraft.color, gap: +$("pm-gap").value, max: +$("pm-max").value, notes: $("pm-notes").value.trim() };
+  if (id) Object.assign(prnById(id), f); else S.prn = [...S.prn, { id: uid(), ...f }];
+  closeSheet(); changed((id ? "Saved " : "Added ") + name);
+}
+
 /* ---------- Side effects ----------
    Each entry: { id, what, sev (1 mild, 2 moderate, 3 severe), at (when it started), note }.
    How long after a dose is worked out from the log: the last dose taken in the 24 hours before. */
@@ -711,6 +846,7 @@ const fxChips = () => [...new Set([...S.fx.slice().sort((a, b) => b.at - a.at).m
 function afterDose(at) {
   let best = null;
   Object.keys(S.log).forEach(k => { const l = S.log[k]; if (l.s === "taken" && l.at <= at && at - l.at <= DAY && (!best || l.at > best.at)) best = { at: l.at, med: BM.medById(S, k.split("|")[0]) }; });
+  S.taken.forEach(e => { if (e.at <= at && at - e.at <= DAY && (!best || e.at > best.at) && prnById(e.med)) best = { at: e.at, med: prnById(e.med) }; });
   return best && best.med ? best : null;
 }
 const gapText = ms => ms < 5 * MIN ? "within 5 min" : BM.span(Math.round(ms / (5 * MIN)) * 5 * MIN);
@@ -853,6 +989,9 @@ function fxSummary() {
   const lines = ["Side effects and temperature logged in bishMED, " + fmt(from, { day: "numeric", month: "short" }) + " to " + fmt(t, { day: "numeric", month: "short", year: "numeric" }), ""];
   const meds = S.meds.filter(live);
   if (meds.length) lines.push("Medicines: " + meds.map(m => m.name + (m.dose ? " (" + m.dose + ")" : "") + " at " + m.times.join(", ")).join("; "), "");
+  const ones = S.taken.filter(e => e.at >= from && prnById(e.med)).sort((a, b) => a.at - b.at), cnt = {};
+  ones.forEach(e => { const n = prnById(e.med).name; cnt[n] = (cnt[n] || 0) + 1; });
+  if (ones.length) lines.push("As needed: " + Object.keys(cnt).map(n => n + " " + cnt[n] + (cnt[n] === 1 ? " time" : " times")).join(", "), "");
   fxGroups(from).forEach(g => lines.push(g.what + ": " + g.n + (g.n === 1 ? " time" : " times") + " (" + g.sev.map((k, i) => k ? k + " " + SEV[i + 1].toLowerCase() : "").filter(Boolean).join(", ") + ")" + (g.usual ? ", " + g.usual : "")));
   if (temps.length) {
     const top = temps.reduce((a, b) => b.c > a.c ? b : a), low = temps.reduce((a, b) => b.c < a.c ? b : a), n = temps.filter(hot).length;
@@ -860,7 +999,8 @@ function fxSummary() {
   }
   lines.push("", "Each entry:");
   [...list.map(f => ({ at: f.at, s: f.what + " · " + SEV[f.sev] + " · " + afterText(f) + (f.note ? " · " + f.note : "") })),
-   ...temps.map(r => ({ at: r.at, s: "Temperature " + deg(r.c) + (hot(r) ? " · High" : "") + (r.note ? " · " + r.note : "") }))]
+   ...temps.map(r => ({ at: r.at, s: "Temperature " + deg(r.c) + (hot(r) ? " · High" : "") + (r.note ? " · " + r.note : "") })),
+   ...ones.map(e => ({ at: e.at, s: prnById(e.med).name + (e.dose ? " " + e.dose : "") + " (as needed)" + (e.note ? " · " + e.note : "") }))]
     .sort((a, b) => a.at - b.at).forEach(e => lines.push(fmt(e.at, { weekday: "short", day: "numeric", month: "short" }) + " " + T(e.at) + " · " + e.s));
   return lines.join("\n");
 }
@@ -915,6 +1055,22 @@ document.addEventListener("click", e => {
     if (b.dataset.sure) { const before = S.fx.slice(); S.fx = S.fx.filter(x => x.id !== D.delfx); closeSheet(); changed("Deleted the entry", () => { S.fx = before; changed(); }); }
     else { b.dataset.sure = 1; b.textContent = "Tap again to delete"; }
   }
+  else if ("prnlog" in D) prnLogSheet(D.prnlog || null);
+  else if (D.prnnow) prnNow(D.prnnow);
+  else if (D.prnentry) prnLogSheet(null, D.prnentry);
+  else if (D.prnname) { $("pl-name").value = D.prnname; b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); const m = plMed(); $("pl-dose").value = m ? m.dose || "" : ""; plCheck(); }
+  else if ("saveprn" in D) savePrn();
+  else if (D.delprn) {
+    if (b.dataset.sure) { const before = S.taken.slice(); S.taken = S.taken.filter(x => x.id !== D.delprn); closeSheet(); changed("Deleted the entry", () => { S.taken = before; changed(); }); }
+    else { b.dataset.sure = 1; b.textContent = "Tap again to delete"; }
+  }
+  else if ("prnmed" in D) prnMedSheet(D.prnmed || null);
+  else if (D.pcolor) { prnMedDraft.color = D.pcolor; b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); }
+  else if ("saveprnmed" in D) savePrnMed(D.saveprnmed);
+  else if (D.delprnmed) {
+    if (b.dataset.sure) { const m = prnById(D.delprnmed); m.deleted = true; closeSheet(); changed("Deleted " + m.name + ". Doses you logged stay in History.", () => { m.deleted = false; changed(); }); }
+    else { b.dataset.sure = 1; b.textContent = "Tap again to delete"; }
+  }
   else if ("tpnew" in D) tpSheet(null);
   else if (D.tp) tpSheet(D.tp);
   else if (D.tstep) { const v = tpVal() ?? parseFloat($("tp-val").placeholder); $("tp-val").value = (Math.round((v + D.tstep / 10) * 10) / 10).toFixed(1); tpCheck(); }
@@ -933,6 +1089,8 @@ document.addEventListener("click", e => {
 document.addEventListener("input", e => {
   if (e.target.id === "fx-at" && fxDraft) { fxDraft.at = fromDtl(e.target.value) || fxDraft.at; $("fx-after").textContent = afterText(fxDraft); }
   if (e.target.id === "tp-val") tpCheck();
+  if (e.target.id === "pl-name" || e.target.id === "pl-at") { if (e.target.id === "pl-name") $("sheet").querySelectorAll("[data-prnname]").forEach(x => x.setAttribute("aria-pressed", x.dataset.prnname.toLowerCase() === e.target.value.trim().toLowerCase())); plCheck(); }
+  if (e.target.id === "pm-name") $("pm-para").hidden = !hasPara(e.target.value);
   if (e.target.id === "fx-what") $("sheet").querySelectorAll("[data-fxwhat]").forEach(x => x.setAttribute("aria-pressed", x.dataset.fxwhat === e.target.value.trim()));
 });
 document.addEventListener("change", e => {
@@ -942,8 +1100,8 @@ document.addEventListener("change", e => {
   else if (t.id === "s-fever") { S.set.feverAt = +t.value; changed(); }
   else if (t.id === "imp" && t.files[0]) t.files[0].text().then(txt => {
     const d = JSON.parse(txt); if (!d || !Array.isArray(d.meds) || typeof d.log !== "object") throw new Error();
-    const prev = { meds: S.meds, log: S.log, fx: S.fx, temps: S.temps, set: S.set };
-    Object.assign(S, { meds: d.meds, log: d.log, fx: Array.isArray(d.fx) ? d.fx : [], temps: Array.isArray(d.temps) ? d.temps : [], set: Object.assign(BM.fresh().set, d.set) }); closeSheet(); theme();
+    const prev = { meds: S.meds, log: S.log, fx: S.fx, temps: S.temps, prn: S.prn, taken: S.taken, set: S.set };
+    Object.assign(S, { meds: d.meds, log: d.log, fx: Array.isArray(d.fx) ? d.fx : [], temps: Array.isArray(d.temps) ? d.temps : [], prn: Array.isArray(d.prn) ? d.prn : [], taken: Array.isArray(d.taken) ? d.taken : [], set: Object.assign(BM.fresh().set, d.set) }); closeSheet(); theme();
     changed("Restored " + d.meds.filter(shown).length + " medicines and their history", () => { Object.assign(S, prev); theme(); changed(); });
   }).catch(() => toast("That file isn't a bishMED backup."));
 });
