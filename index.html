@@ -934,7 +934,7 @@ function tpSheet(id) {
   const r = id ? S.temps.find(x => x.id === id) : null, prev = lastTemp();
   tpDraft = r ? { ...r } : { c: "", at: now(), note: "" };
   openSheet(head(r ? "Edit temperature" : "Log temperature") +
-    `<div class="tin"><button class="iconbtn" data-tstep="-1" aria-label="Lower by 0.1">−</button><label><input type="text" inputmode="decimal" id="tp-val" value="${r ? (+r.c).toFixed(1) : ""}" placeholder="${prev ? (+prev.c).toFixed(1) : "36.8"}" autocomplete="off" aria-label="Temperature in degrees Celsius" data-focus><span>°C</span></label><button class="iconbtn" data-tstep="1" aria-label="Raise by 0.1">+</button></div>` +
+    `<div class="tin"><button class="iconbtn" data-tstep="-1" aria-label="Lower by 0.1">−</button><label><input type="text" inputmode="decimal" id="tp-val" value="${r ? (+r.c).toFixed(1) : ""}" placeholder="${prev ? (+prev.c).toFixed(1) : "36.8"}" autocomplete="off" aria-label="Temperature in degrees Celsius"><span>°C</span></label><button class="iconbtn" data-tstep="1" aria-label="Raise by 0.1">+</button></div>` +
     `<p class="note" id="tp-hot"${r && hot(r) ? "" : " hidden"}>That's at or above ${S.set.feverAt.toFixed(1)} °C. If you've been told what to do about a high temperature, follow that advice. Otherwise call NHS 111, or 999 in an emergency.</p>` +
     `<label class="fld"><span>When</span><input type="datetime-local" id="tp-at" value="${dtl(tpDraft.at)}" max="${dtl(now())}"></label>` +
     `<label class="fld"><span>Notes (optional)</span><textarea id="tp-note" placeholder="For example, felt shivery">${esc(tpDraft.note)}</textarea></label>` +
