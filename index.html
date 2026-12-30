@@ -247,9 +247,21 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .tcard .btn { margin-top:18px; background:#fff; color:#141018; }
 #tp-more .sech { margin-top:22px; }
 #tp-more:not([hidden]) + .fxhero { margin-top:30px; }
+button.tchart { display:block; width:100%; border:0; font:inherit; color:inherit; text-align:inherit; cursor:pointer; }
+.tall { display:grid; grid-template-columns:36px minmax(0,1fr); margin-top:16px; background:var(--card); border-radius:28px; padding:12px 0 6px 6px; overflow:hidden; }
+.tall text, .tchart text { font:13px "Outfit", system-ui, sans-serif; fill:var(--soft); }
+.tall-x { overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scrollbar-width:none; }
+.tall-x::-webkit-scrollbar { display:none; }
+.tall svg { display:block; }
+.tsel { display:grid; grid-template-columns:48px minmax(0,1fr) 48px; gap:10px; align-items:center; margin-top:14px; }
+.tsel .iconbtn:disabled { opacity:.35; }
+.tsel b { display:block; font-size:24px; font-weight:780; line-height:1.1; }
+.tsel b span { margin-left:8px; padding:3px 10px; border-radius:99px; font-size:14px; font-weight:650; vertical-align:4px; background:var(--pink); color:#141018; }
+.tsel p { margin:2px 0 0; color:var(--soft); font-size:15px; }
+.tsel p.tn { color:var(--ink); }
+.legend .dash { width:22px; height:0; border-radius:0; border-top:2.5px dashed var(--pink); vertical-align:4px; }
 .tchart { background:var(--card); border-radius:28px; padding:14px 12px 10px; }
 .tchart svg { display:block; width:100%; height:180px; overflow:visible; }
-.tchart text { font:13px "Outfit", system-ui, sans-serif; fill:var(--soft); }
 .tin { display:grid; grid-template-columns:56px minmax(0,1fr) 56px; gap:10px; align-items:center; margin-top:14px; }
 .tin .iconbtn { width:56px; height:56px; font-size:28px; font-weight:600; }
 .tin label { display:flex; align-items:baseline; justify-content:center; gap:4px; background:var(--card); border-radius:20px; padding:6px 12px; }
@@ -262,8 +274,8 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
   <p class="lede">Your temperature and side effects, and how they line up with your doses.</p>
   <article class="tcard" id="tp-card"></article>
   <div id="tp-more">
-    <div class="sech"><h2>Last 14 days</h2><span id="tp-14"></span></div>
-    <div class="tchart"><svg id="tp-chart" role="img"></svg></div>
+    <div class="sech"><h2>Last 14 days</h2><button class="mini" data-tpall>See all<svg class="ic"><use href="#i-right"/></svg></button></div>
+    <button class="tchart" id="tp-open" data-tpall><svg id="tp-chart" aria-hidden="true"></svg></button>
   </div>
   <article class="fxhero" id="fx-hero"></article>
   <div id="fx-more">
@@ -922,24 +934,94 @@ function renderTemp() {
   el.innerHTML += `<button class="btn wide" data-tpnew>${ic("temp")}Log temperature</button>`;
   const recent = S.temps.filter(x => x.at > t - 14 * DAY);
   $("tp-more").hidden = !recent.length;
-  $("tp-14").textContent = recent.length ? recent.length + (recent.length === 1 ? " reading" : " readings") : "";
   requestAnimationFrame(drawTemp);
+}
+const tpScale = (pts, lim) => { const v = pts.map(p => +p.c); return [Math.floor(Math.min(36, ...v) - 0.2), Math.max(lim + 0.6, Math.max(...v) + 0.4)]; };
+// where a value's label goes: the first spot near its dot that clears the line, the other dots, the edges and any text
+function placeLabel(px, py, txt, line, boxes, minX, maxX, maxY) {
+  const tw = txt.length * 7.6 + 4, th = 14;
+  const spots = [[px, py - 13, "middle"], [px, py + 24, "middle"], [px - 11, py - 9, "end"], [px + 11, py - 9, "start"], [px - 11, py + 20, "end"], [px + 11, py + 20, "start"], [px - 13, py + 5, "end"], [px + 13, py + 5, "start"]];
+  const cost = ([x, y, an]) => {
+    const x0 = an === "middle" ? x - tw / 2 : an === "end" ? x - tw : x, k = [x0 - 3, y - th - 1, x0 + tw + 3, y + 4];
+    let n = (k[0] < minX || k[2] > maxX || k[1] < 0 || k[3] > maxY) ? 100 : 0;
+    for (let i = 1; i < line.length; i++) {
+      const [x1, y1] = line[i - 1], [x2, y2] = line[i], m = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2));
+      for (let j = 0; j <= m; j++) { const sx = x1 + (x2 - x1) * j / m, sy = y1 + (y2 - y1) * j / m; if (sx > k[0] && sx < k[2] && sy > k[1] && sy < k[3]) { n += 10; break; } }
+    }
+    line.forEach(([cx, cy]) => { if (cx > k[0] - 6 && cx < k[2] + 6 && cy > k[1] - 6 && cy < k[3] + 6) n += 10; });
+    boxes.forEach(o => { if (!(o[2] < k[0] || o[0] > k[2] || o[3] < k[1] || o[1] > k[3])) n += 10; });
+    return n;
+  };
+  let best = spots[0], low = Infinity;
+  for (const sp of spots) { const n = cost(sp); if (n < low) { low = n; best = sp; } if (!n) break; }
+  return `<text x="${best[0]}" y="${best[1]}" text-anchor="${best[2]}" style="fill:var(--ink);font-weight:700">${txt}</text>`;
 }
 function drawTemp() { // a line of the last 14 days of readings, with the High limit dashed
   const svg = $("tp-chart"), w = svg.clientWidth; if (!w || $("tp-more").hidden) return;
   const t = now(), from = t - 14 * DAY, pts = S.temps.filter(x => x.at > from).sort((a, b) => a.at - b.at), lim = S.set.feverAt;
-  const vals = pts.map(p => +p.c), lo = Math.floor(Math.min(36, ...vals) - 0.2), hi = Math.max(lim + 0.6, Math.max(...vals) + 0.4);
+  const vals = pts.map(p => +p.c), [lo, hi] = tpScale(pts, lim);
   const H = 180, L = 30, R = 10, Tp = 12, B = 26, x = at => L + (at - from) / (t - from) * (w - L - R), y = c => Tp + (hi - c) / (hi - lo) * (H - Tp - B);
   let g = "";
   for (let c = Math.ceil(lo); c <= hi; c++) g += `<line x1="${L}" x2="${w - R}" y1="${y(c)}" y2="${y(c)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(c) + 4}" text-anchor="end">${c}°</text>`;
-  g += `<line x1="${L}" x2="${w - R}" y1="${y(lim)}" y2="${y(lim)}" stroke="var(--pink)" stroke-width="2" stroke-dasharray="6 5"/><text x="${L + 6}" y="${y(lim) - 7}" style="fill:var(--pinkt);font-weight:650">High from ${lim.toFixed(1)}°</text>`;
+  const hl = `High from ${lim.toFixed(1)}°`;
+  g += `<line x1="${L}" x2="${w - R}" y1="${y(lim)}" y2="${y(lim)}" stroke="var(--pink)" stroke-width="2" stroke-dasharray="6 5"/><text x="${L + 6}" y="${y(lim) - 7}" style="fill:var(--pinkt);font-weight:650">${hl}</text>`;
   [[from, fmt(from, { day: "numeric", month: "short" })], [from + 7 * DAY, fmt(from + 7 * DAY, { day: "numeric", month: "short" })], [t, "Today"]].forEach(([at, s], i) => { g += `<text x="${x(at)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][i]}">${s}</text>`; });
-  if (pts.length > 1) g += `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p => x(p.at) + "," + y(p.c)).join(" ")}"/>`;
+  const line = pts.map(p => [x(p.at), y(p.c)]);
+  if (pts.length > 1) g += `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${line.join(" ")}"/>`;
   pts.forEach(p => { g += `<circle cx="${x(p.at)}" cy="${y(p.c)}" r="5" fill="${hot(p) ? "var(--pink)" : "var(--teal)"}" stroke="var(--card)" stroke-width="2"/>`; });
   const e = pts[pts.length - 1];
-  g += `<text x="${Math.min(x(e.at), w - R)}" y="${y(e.c) - 12}" text-anchor="${x(e.at) > w - 60 ? "end" : "middle"}" style="fill:var(--ink);font-weight:700">${(+e.c).toFixed(1)}°</text>`;
+  g += placeLabel(x(e.at), y(e.c), (+e.c).toFixed(1) + "°", line, [[L + 4, y(lim) - 21, L + 10 + hl.length * 7.6, y(lim) - 3]], L, w - 2, H - B + 4);
   svg.setAttribute("viewBox", `0 0 ${w} ${H}`); svg.innerHTML = g;
-  svg.setAttribute("aria-label", "Temperature over the last 14 days: " + pts.length + " readings, highest " + Math.max(...vals).toFixed(1) + " °C");
+  $("tp-open").setAttribute("aria-label", "Temperature over the last 14 days: " + pts.length + (pts.length === 1 ? " reading" : " readings") + ", highest " + Math.max(...vals).toFixed(1) + " °C. Show all readings");
+}
+// the whole history in a sheet, scrolled sideways, with one reading picked out
+let tpAllSel = 0, tpAllX = null;
+const tpSorted = () => S.temps.slice().sort((a, b) => a.at - b.at);
+function tpAll() {
+  const pts = tpSorted(); if (!pts.length) return;
+  tpAllSel = pts.length - 1;
+  openSheet(head("Temperature", pts.length + (pts.length === 1 ? " reading" : " readings") + " since " + fmt(pts[0].at, { day: "numeric", month: "short", year: "numeric" })) +
+    `<div class="tall"><svg id="tp-ally" aria-hidden="true"></svg><div class="tall-x" id="tp-scroll"><svg id="tp-all" aria-hidden="true"></svg></div></div>` +
+    `<div class="tsel" id="tp-sel"></div>` +
+    `<div class="legend"><span><i class="dash"></i>High from ${S.set.feverAt.toFixed(1)} °C</span><span>Scroll sideways for earlier days, tap a reading to see it</span></div>`);
+  drawAll(true);
+  $("tp-all").addEventListener("click", e => { // pick the reading nearest the tap
+    if (!tpAllX) return;
+    const cx = e.clientX - $("tp-all").getBoundingClientRect().left;
+    let best = -1, d = 40; tpSorted().forEach((p, i) => { const k = Math.abs(tpAllX(p.at) - cx); if (k < d) { d = k; best = i; } });
+    if (best >= 0) { tpAllSel = best; drawAll(); }
+  });
+}
+function drawAll(first) {
+  const sc = $("tp-scroll"), pts = tpSorted(); if (!sc || !pts.length) return;
+  tpAllSel = Math.max(0, Math.min(tpAllSel, pts.length - 1));
+  const t = now(), lim = S.set.feverAt, [lo, hi] = tpScale(pts, lim);
+  const start = BM.day0(Math.min(pts[0].at, t - 13 * DAY)).getTime(), end = BM.addDays(BM.day0(t), 1).getTime(), days = Math.round((end - start) / DAY);
+  const pd = Math.max(52, Math.ceil(sc.clientWidth / days)), W = days * pd, H = 250, Tp = 30, B = 46;
+  const x = at => (at - start) / (end - start) * W, y = c => Tp + (hi - c) / (hi - lo) * (H - Tp - B);
+  tpAllX = x;
+  let ya = "", g = "";
+  for (let c = Math.ceil(lo); c <= hi; c++) { ya += `<text x="30" y="${y(c) + 4}" text-anchor="end">${c}°</text>`; g += `<line x1="0" x2="${W}" y1="${y(c)}" y2="${y(c)}" stroke="var(--line)"/>`; }
+  for (let i = 0; i < days; i++) {
+    const d0 = BM.addDays(new Date(start), i), at = d0.getTime(), cx = x(at) + pd / 2, isT = sameDay(at, t);
+    if (i) g += `<line x1="${x(at)}" x2="${x(at)}" y1="${Tp - 10}" y2="${H - B}" stroke="var(--line)" stroke-dasharray="2 4"/>`;
+    g += `<text x="${cx}" y="${H - 26}" text-anchor="middle"${isT ? ' style="fill:var(--ink);font-weight:700"' : ""}>${isT ? "Today" : fmt(at, { weekday: "short" })}</text>`;
+    g += `<text x="${cx}" y="${H - 8}" text-anchor="middle">${i === 0 || d0.getDate() === 1 ? fmt(at, { day: "numeric", month: "short" }) : d0.getDate()}</text>`;
+  }
+  g += `<line x1="0" x2="${W}" y1="${y(lim)}" y2="${y(lim)}" stroke="var(--pink)" stroke-width="2" stroke-dasharray="6 5"/>`;
+  const line = pts.map(p => [x(p.at), y(p.c)]);
+  if (pts.length > 1) g += `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${line.join(" ")}"/>`;
+  pts.forEach((p, i) => { if (i !== tpAllSel) g += `<circle cx="${x(p.at)}" cy="${y(p.c)}" r="5" fill="${hot(p) ? "var(--pink)" : "var(--teal)"}" stroke="var(--card)" stroke-width="2"/>`; });
+  const p = pts[tpAllSel], px = x(p.at), py = y(p.c);
+  g += `<circle cx="${px}" cy="${py}" r="8" fill="${hot(p) ? "var(--pink)" : "var(--teal)"}" stroke="var(--ink)" stroke-width="3"/>`;
+  g += placeLabel(px, py, (+p.c).toFixed(1) + "°", line, [], 2, W - 2, H - B + 4);
+  const ys = $("tp-ally"); ys.setAttribute("width", 36); ys.setAttribute("height", H); ys.setAttribute("viewBox", `0 0 36 ${H}`); ys.innerHTML = ya;
+  const sv = $("tp-all"); sv.setAttribute("width", W); sv.setAttribute("height", H); sv.setAttribute("viewBox", `0 0 ${W} ${H}`); sv.innerHTML = g;
+  $("tp-sel").innerHTML = `<button class="iconbtn" data-tpstep="-1" aria-label="Earlier reading"${tpAllSel ? "" : " disabled"}>${ic("left")}</button>` +
+    `<div role="status"><b>${deg(p.c)}${hot(p) ? "<span>High</span>" : ""}</b><p>${esc(dayName(p.at))} at ${T(p.at)}</p>${p.note ? `<p class="tn">${esc(p.note)}</p>` : ""}</div>` +
+    `<button class="iconbtn" data-tpstep="1" aria-label="Later reading"${tpAllSel < pts.length - 1 ? "" : " disabled"}>${ic("right")}</button>`;
+  if (first) sc.scrollLeft = sc.scrollWidth;
+  else if (px < sc.scrollLeft + 24 || px > sc.scrollLeft + sc.clientWidth - 24) sc.scrollTo({ left: px - sc.clientWidth / 2, behavior: "smooth" });
 }
 const tro = new ResizeObserver(drawTemp); tro.observe($("tp-chart"));
 let tpDraft = null;
@@ -1086,6 +1168,8 @@ document.addEventListener("click", e => {
   }
   else if ("tpnew" in D) tpSheet(null);
   else if (D.tp) tpSheet(D.tp);
+  else if ("tpall" in D) tpAll();
+  else if (D.tpstep) { tpAllSel += +D.tpstep; drawAll(); }
   else if (D.tstep) { const v = tpVal() ?? parseFloat($("tp-val").placeholder); $("tp-val").value = (Math.round((v + D.tstep / 10) * 10) / 10).toFixed(1); tpCheck(); }
   else if ("savetp" in D) saveTp(D.savetp);
   else if (D.deltp) {
