@@ -206,7 +206,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 </section>
 
 <style>
-.fxhero { position:relative; overflow:hidden; isolation:isolate; border-radius:34px; padding:22px; background:var(--purple); color:#fff; }
+.fxhero { margin-top:14px; position:relative; overflow:hidden; isolation:isolate; border-radius:34px; padding:22px; background:var(--purple); color:#fff; }
 .fxhero::before { content:""; position:absolute; inset:0; z-index:-1; background:var(--green); clip-path:polygon(72% 0, 100% 0, 100% 30%); }
 .fxhero::after { content:""; position:absolute; inset:0; z-index:-1; background:var(--pink); clip-path:polygon(0 84%, 0 100%, 20% 100%); }
 .fxhero h2 { margin:0; font-size:32px; font-weight:800; line-height:1.05; max-width:12ch; }
@@ -234,7 +234,7 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .fxday:first-child { margin-top:0; }
 .fxafter { margin:8px 2px 0; font-size:15px; color:var(--soft); }
 /* temperature: a card with the latest reading, a 14-day chart, and its rows in the log */
-.tcard { margin-top:14px; position:relative; overflow:hidden; isolation:isolate; border-radius:34px; padding:22px; background:var(--orange); color:#141018; }
+.tcard { position:relative; overflow:hidden; isolation:isolate; border-radius:34px; padding:22px; background:var(--orange); color:#141018; }
 .tcard::after { content:""; position:absolute; inset:0; z-index:-1; background:var(--yellow); clip-path:polygon(76% 0, 100% 0, 100% 42%); }
 .tcard.hot { background:var(--pink); color:#fff; } .tcard.hot::after { background:var(--orange); }
 .tcard .top { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:16px; font-weight:650; }
@@ -257,9 +257,9 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 </style>
 <section class="view" id="v-effects" hidden>
   <h1 class="title">Effects</h1>
-  <p class="lede">Side effects and your temperature, and how they line up with your doses.</p>
-  <article class="fxhero" id="fx-hero"></article>
+  <p class="lede">Your temperature and side effects, and how they line up with your doses.</p>
   <article class="tcard" id="tp-card"></article>
+  <article class="fxhero" id="fx-hero"></article>
   <div id="tp-more">
     <div class="sech"><h2>Temperature</h2><span id="tp-14"></span></div>
     <div class="tchart"><svg id="tp-chart" role="img"></svg></div>
