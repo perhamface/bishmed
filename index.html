@@ -247,6 +247,14 @@ h1.title { font-size:40px; line-height:1.05; font-weight:800; letter-spacing:-.0
 .tcard .btn { margin-top:18px; background:#fff; color:#141018; }
 #tp-more .sech { margin-top:22px; }
 #tp-more:not([hidden]) + .fxhero { margin-top:30px; }
+.tstats { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; margin-top:12px; }
+.tst { background:var(--card); border-radius:24px; padding:16px 16px 18px; min-width:0; }
+.tst .k { display:block; font-size:15px; font-weight:600; color:var(--soft); }
+.tst b { display:block; margin-top:8px; font-size:34px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums; }
+.tst b.none { font-size:20px; font-weight:700; margin:14px 0 6px; }
+.tst .m { display:block; font-size:14px; color:var(--soft); }
+.tst p { margin:10px 0 0; font-size:14px; line-height:1.4; }
+.tst .hi { color:var(--pinkt); font-weight:650; }
 button.tchart { display:block; width:100%; border:0; font:inherit; color:inherit; text-align:inherit; cursor:pointer; }
 .tall { display:grid; grid-template-columns:36px minmax(0,1fr); margin-top:16px; background:var(--card); border-radius:28px; padding:12px 0 6px 6px; overflow:hidden; }
 .tall text, .tchart text { font:13px "Outfit", system-ui, sans-serif; fill:var(--soft); }
@@ -276,6 +284,7 @@ button.tchart { display:block; width:100%; border:0; font:inherit; color:inherit
   <div id="tp-more">
     <div class="sech"><h2>Last 14 days</h2><button class="mini" data-tpall>See all<svg class="ic"><use href="#i-right"/></svg></button></div>
     <button class="tchart" id="tp-open" data-tpall><svg id="tp-chart" aria-hidden="true"></svg></button>
+    <div class="tstats" id="tp-stats"></div>
   </div>
   <article class="fxhero" id="fx-hero"></article>
   <div id="fx-more">
@@ -934,15 +943,27 @@ function renderTemp() {
   el.innerHTML += `<button class="btn wide" data-tpnew>${ic("temp")}Log temperature</button>`;
   const recent = S.temps.filter(x => x.at > t - 14 * DAY);
   $("tp-more").hidden = !recent.length;
+  $("tp-stats").innerHTML = tpStat("Last 7 days", S.temps.filter(x => x.at > t - 7 * DAY)) + tpStat("All time", S.temps);
   requestAnimationFrame(drawTemp);
+}
+// a summary of readings: the median as the typical value (one high or mistyped reading barely moves it), the range and how many were high
+const median = v => { const a = v.slice().sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+function tpStat(name, rs) {
+  if (!rs.length) return `<div class="tst"><span class="k">${name}</span><b class="none">No readings</b><span class="m">Log one to see a summary</span></div>`;
+  const v = rs.map(r => +r.c), highs = rs.filter(hot).length, f = c => (Math.round(c * 10 + 1e-6) / 10).toFixed(1);
+  return `<div class="tst"><span class="k">${name}</span><b>${f(median(v))}°</b><span class="m">typical</span>` +
+    `<p>${rs.length} ${rs.length === 1 ? "reading" : "readings"}<br>Range ${f(Math.min(...v))}–${f(Math.max(...v))}°<br>${highs ? `<span class="hi">${highs} high ${highs === 1 ? "reading" : "readings"}</span>` : "No high readings"}</p></div>`;
 }
 const tpScale = (pts, lim) => { const v = pts.map(p => +p.c); return [Math.floor(Math.min(36, ...v) - 0.2), Math.max(lim + 0.6, Math.max(...v) + 0.4)]; };
 // where a value's label goes: the first spot near its dot that clears the line, the other dots, the edges and any text
 function placeLabel(px, py, txt, line, boxes, minX, maxX, maxY) {
-  const tw = txt.length * 7.6 + 4, th = 14;
-  const spots = [[px, py - 13, "middle"], [px, py + 24, "middle"], [px - 11, py - 9, "end"], [px + 11, py - 9, "start"], [px - 11, py + 20, "end"], [px + 11, py + 20, "start"], [px - 13, py + 5, "end"], [px + 13, py + 5, "start"]];
-  const cost = ([x, y, an]) => {
-    const x0 = an === "middle" ? x - tw / 2 : an === "end" ? x - tw : x, k = [x0 - 3, y - th - 1, x0 + tw + 3, y + 4];
+  const sp = bestSpot([[px, py - 13, "middle"], [px, py + 24, "middle"], [px - 11, py - 9, "end"], [px + 11, py - 9, "start"], [px - 11, py + 20, "end"], [px + 11, py + 20, "start"], [px - 13, py + 5, "end"], [px + 13, py + 5, "start"]], txt, line, boxes, minX, maxX, maxY);
+  return `<text x="${sp[0]}" y="${sp[1]}" text-anchor="${sp[2]}" style="fill:var(--ink);font-weight:700">${txt}</text>`;
+}
+const labelBox = ([x, y, an], txt) => { const tw = txt.length * 7.6 + 4, x0 = an === "middle" ? x - tw / 2 : an === "end" ? x - tw : x; return [x0 - 3, y - 15, x0 + tw + 3, y + 4]; };
+function bestSpot(spots, txt, line, boxes, minX, maxX, maxY) {
+  const cost = sp => {
+    const k = labelBox(sp, txt);
     let n = (k[0] < minX || k[2] > maxX || k[1] < 0 || k[3] > maxY) ? 100 : 0;
     for (let i = 1; i < line.length; i++) {
       const [x1, y1] = line[i - 1], [x2, y2] = line[i], m = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2));
@@ -954,7 +975,7 @@ function placeLabel(px, py, txt, line, boxes, minX, maxX, maxY) {
   };
   let best = spots[0], low = Infinity;
   for (const sp of spots) { const n = cost(sp); if (n < low) { low = n; best = sp; } if (!n) break; }
-  return `<text x="${best[0]}" y="${best[1]}" text-anchor="${best[2]}" style="fill:var(--ink);font-weight:700">${txt}</text>`;
+  return best;
 }
 function drawTemp() { // a line of the last 14 days of readings, with the High limit dashed
   const svg = $("tp-chart"), w = svg.clientWidth; if (!w || $("tp-more").hidden) return;
@@ -963,14 +984,14 @@ function drawTemp() { // a line of the last 14 days of readings, with the High l
   const H = 180, L = 30, R = 10, Tp = 12, B = 26, x = at => L + (at - from) / (t - from) * (w - L - R), y = c => Tp + (hi - c) / (hi - lo) * (H - Tp - B);
   let g = "";
   for (let c = Math.ceil(lo); c <= hi; c++) g += `<line x1="${L}" x2="${w - R}" y1="${y(c)}" y2="${y(c)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(c) + 4}" text-anchor="end">${c}°</text>`;
-  const hl = `High from ${lim.toFixed(1)}°`;
-  g += `<line x1="${L}" x2="${w - R}" y1="${y(lim)}" y2="${y(lim)}" stroke="var(--pink)" stroke-width="2" stroke-dasharray="6 5"/><text x="${L + 6}" y="${y(lim) - 7}" style="fill:var(--pinkt);font-weight:650">${hl}</text>`;
+  const hl = `High from ${lim.toFixed(1)}°`, line = pts.map(p => [x(p.at), y(p.c)]);
+  const hs = bestSpot([[L + 6, y(lim) - 7, "start"], [w - R - 4, y(lim) - 7, "end"], [L + 6, y(lim) + 18, "start"], [w - R - 4, y(lim) + 18, "end"], [(L + w - R) / 2, y(lim) - 7, "middle"], [(L + w - R) / 2, y(lim) + 18, "middle"]], hl, line, [], L, w - 2, H - B + 4);
+  g += `<line x1="${L}" x2="${w - R}" y1="${y(lim)}" y2="${y(lim)}" stroke="var(--pink)" stroke-width="2" stroke-dasharray="6 5"/><text x="${hs[0]}" y="${hs[1]}" text-anchor="${hs[2]}" style="fill:var(--pinkt);font-weight:650">${hl}</text>`;
   [[from, fmt(from, { day: "numeric", month: "short" })], [from + 7 * DAY, fmt(from + 7 * DAY, { day: "numeric", month: "short" })], [t, "Today"]].forEach(([at, s], i) => { g += `<text x="${x(at)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][i]}">${s}</text>`; });
-  const line = pts.map(p => [x(p.at), y(p.c)]);
   if (pts.length > 1) g += `<polyline fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${line.join(" ")}"/>`;
   pts.forEach(p => { g += `<circle cx="${x(p.at)}" cy="${y(p.c)}" r="5" fill="${hot(p) ? "var(--pink)" : "var(--teal)"}" stroke="var(--card)" stroke-width="2"/>`; });
   const e = pts[pts.length - 1];
-  g += placeLabel(x(e.at), y(e.c), (+e.c).toFixed(1) + "°", line, [[L + 4, y(lim) - 21, L + 10 + hl.length * 7.6, y(lim) - 3]], L, w - 2, H - B + 4);
+  g += placeLabel(x(e.at), y(e.c), (+e.c).toFixed(1) + "°", line, [labelBox(hs, hl)], L, w - 2, H - B + 4);
   svg.setAttribute("viewBox", `0 0 ${w} ${H}`); svg.innerHTML = g;
   $("tp-open").setAttribute("aria-label", "Temperature over the last 14 days: " + pts.length + (pts.length === 1 ? " reading" : " readings") + ", highest " + Math.max(...vals).toFixed(1) + " °C. Show all readings");
 }
